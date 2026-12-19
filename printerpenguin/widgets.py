@@ -256,7 +256,46 @@ class Details(QScrollArea):
         self.last = object()
 
     def sizeHint(self):
-        return QSize(800, 182)
+        return QSize(800, 212)
+
+    def show_properties(self, p, t):
+        dialog = QDialog(self)
+        dialog.setWindowTitle(t("Eigenschappen van {}", p.name))
+        layout = QVBoxLayout(dialog)
+        header = QHBoxLayout()
+        logo = QLabel()
+        logo.setPixmap(icon("printer").pixmap(32, 32))
+        header.addWidget(logo)
+        title = plain(f"{p.name}  ·  {p.ip}")
+        title.setWordWrap(True)
+        font = title.font()
+        font.setBold(True)
+        title.setFont(font)
+        header.addWidget(title, 1)
+        layout.addLayout(header)
+        view = QScrollArea()
+        view.setWidgetResizable(True)
+        panel = QWidget()
+        form = QFormLayout(panel)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        form.setHorizontalSpacing(15)
+        form.setVerticalSpacing(9)
+        form.setFormAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        for key, value in p.properties(t).items():
+            if value:
+                label = plain(value)
+                label.setWordWrap(len(value) > 40)
+                label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+                form.addRow(key, label)
+        view.setWidget(panel)
+        layout.addWidget(view)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        buttons.button(QDialogButtonBox.StandardButton.Close).setText(t("Sluiten"))
+        buttons.rejected.connect(dialog.close)
+        layout.addWidget(buttons)
+        dialog.resize(700, min(600, 145 + form.rowCount() * 33))
+        dialog.exec()
+        dialog.deleteLater()
 
     def display(self, p, t):
         if self.last is p and self.language == t.code:
@@ -303,17 +342,17 @@ class Details(QScrollArea):
             actions.setHorizontalSpacing(6)
             actions.setVerticalSpacing(3)
             caption = plain(t("Printerpagina openen"))
-            caption.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            caption.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
             actions.addWidget(caption, 0, 0, 1, len(p.web))
             for col, protocol in enumerate(p.web):
                 btn = QPushButton(icon("external-link"), protocol.upper())
                 btn.clicked.connect(lambda _, s=protocol: self.visit.emit(p.ip, s))
                 actions.addWidget(btn, 1, col)
                 actions.setColumnStretch(col, 1)
-            identity.addLayout(actions, 3, 0, 1, 2, Qt.AlignmentFlag.AlignLeft)
+            identity.addLayout(actions, 3, 1)
         else:
             message = t("Geen verbinding" if p.missing else "Geen webpagina gevonden")
-            identity.addWidget(plain(message), 3, 0, 1, 2)
+            identity.addWidget(plain(message), 3, 1)
         identity.setColumnStretch(1, 1)
         layout.addLayout(identity, 3)
         info = QFormLayout()
@@ -324,6 +363,10 @@ class Details(QScrollArea):
                            ("Teller", t.counter(p.counter)), ("Bron", " · ".join(p.sources)),
                            ("Laatst gezien", p.seen.strftime("%H:%M:%S"))):
             info.addRow(t(key), plain(value or "—"))
+        if any(p.properties(t).values()):
+            properties = QPushButton(icon("document-properties"), t("Eigenschappen…"))
+            properties.clicked.connect(lambda: self.show_properties(p, t))
+            info.addRow("", properties)
         layout.addLayout(info, 3)
         levels = QGridLayout()
         levels.setHorizontalSpacing(10)

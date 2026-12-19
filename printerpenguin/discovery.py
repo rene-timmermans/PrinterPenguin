@@ -5,7 +5,7 @@ import json
 import subprocess
 import sys
 
-from . import bonjour, ipp, mib
+from . import bonjour, ipp, mib, multifunction
 from .model import Printer
 
 LOCAL = tuple(map(IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16")))
@@ -82,24 +82,32 @@ def interfaces():
     return sorted(found, key=lambda n: n.device != default)
 
 
-async def inspect(ip, community, version, hint, language="nl"):
+async def inspect(ip, community, version, hint, language="nl", wsd=False):
     secure = hint and hint.secure
     snmp, (attrs, secure) = await asyncio.gather(
         mib.probe(ip, community, version),
-        ipp.query(ip, hint.resource if hint else "ipp/print", bool(secure), language=language))
-    if not snmp and not hint and not attrs:
+        ipp.query(ip, hint.resource if hint else "ipp/print", bool(secure),
+                  port=hint.port if hint else 631, language=language))
+    if not snmp and not hint and not attrs and not wsd:
         return None
     p = snmp or Printer(ip)
+    if wsd:
+        p.sources.append("WSD")
     if hint:
         p.sources.append("Bonjour")
         p.name = p.name or hint.name
         p.location = p.location or hint.location
+        p.brand = p.brand or hint.brand
+        p.color_supported = hint.color
+        p.duplex = hint.duplex
     if attrs:
         ipp.merge(p, attrs, secure)
     if hint:
         p.model = p.model or hint.model
-    p.identify()
     p.web = await ipp.web_protocols(ip)
+    if p.web:
+        await multifunction.scanner(p)
+    p.identify()
     return p
 
 
@@ -108,8 +116,11 @@ async def scan(network, scope, community, version, on_printer, on_progress, prev
         raise ValueError("Ongeldig netwerk")
     addresses = {str(ip) for ip in scope.hosts() if str(ip) != network.local}
     on_progress(0, len(addresses))
-    hints = await bonjour.discover(network.local, scope) if scope.num_addresses > 1 else {}
-    ordered = sorted(addresses, key=lambda ip: (ip not in hints and ip not in previous,
+    hints, wsd = {}, set()
+    if scope.num_addresses > 1:
+        hints, wsd = await asyncio.gather(bonjour.discover(network.local, scope),
+                                         multifunction.discover(network.local, scope))
+    ordered = sorted(addresses, key=lambda ip: (ip not in hints and ip not in previous and ip not in wsd,
                                                IPv4Address(ip)))
     pending = iter(ordered)
     done = 0
@@ -117,7 +128,7 @@ async def scan(network, scope, community, version, on_printer, on_progress, prev
     async def worker():
         nonlocal done
         for addr in pending:
-            printer = await inspect(addr, community, version, hints.get(addr), language)
+            printer = await inspect(addr, community, version, hints.get(addr), language, addr in wsd)
             if printer:
                 on_printer(printer)
             done += 1

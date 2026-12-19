@@ -9,7 +9,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from PySide6.QtCore import Qt, QPoint, QTimer, QSettings
+from PySide6.QtCore import Qt, QPoint, QTimer, QSettings, QUrl
 from PySide6.QtGui import QAction, QColor, QPalette
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QDialogButtonBox, QLabel, QPushButton
@@ -19,6 +19,7 @@ from printerpenguin.__main__ import application
 from printerpenguin.about import AboutDialog, WEBSITE
 from printerpenguin.demo import examples
 from printerpenguin.model import Supply
+from printerpenguin.testpage import PrintPage, direct_document
 from printerpenguin.window import Window, export_csv
 from printerpenguin.widgets import Meter, Settings
 
@@ -167,12 +168,14 @@ class WindowTests(unittest.TestCase):
                 self.app.processEvents()
                 panel = w.details.widget()
                 caption, = [l for l in panel.findChildren(QLabel) if l.text() == text]
-                buttons = panel.findChildren(QPushButton)
+                buttons = [b for b in panel.findChildren(QPushButton) if b.text() in ("HTTP", "HTTPS")]
                 self.assertEqual(len(buttons), count)
                 area = buttons[0].geometry().united(buttons[-1].geometry())
                 self.assertLess(caption.geometry().bottom(), area.top())
-                self.assertAlmostEqual(caption.geometry().center().x(), area.center().x(), delta=1)
-                self.assertTrue(caption.alignment() & Qt.AlignmentFlag.AlignHCenter)
+                model = next(l for l in panel.findChildren(QLabel) if w.current.model in l.text())
+                self.assertEqual(caption.x(), model.x())
+                self.assertEqual(caption.x(), area.left())
+                self.assertTrue(caption.alignment() & Qt.AlignmentFlag.AlignLeft)
 
     def test_explicit_browser_actions(self):
         with patch("printerpenguin.window.QDesktopServices.openUrl", return_value=True) as launch:
@@ -186,6 +189,102 @@ class WindowTests(unittest.TestCase):
             QTest.keyClick(self.w.views[0], Qt.Key.Key_Return)
             self.assertEqual(launch.call_args.args[0].toString(), "https://192.0.2.10/")
             self.assertEqual(launch.call_count, 4)
+
+    def test_print_preview_save_and_cancel(self):
+        w = self.w
+        self.assertEqual(w.print_action.shortcut().toString(), "Ctrl+P")
+        p = w.current
+        p.print_uri, p.print_format = f"ipp://{p.ip}:631/ipp/print", "image/jpeg"
+        p.a4 = True
+        dialog = PrintPage(w)
+        path = self.temp / "test.pdf"
+        with patch("printerpenguin.testpage.QFileDialog.getSaveFileName", return_value=(str(path), "")):
+            dialog.save()
+        self.assertTrue(path.read_bytes().startswith(b"%PDF-"))
+        from PySide6.QtGui import QImage
+        image = QImage.fromData(direct_document(p, w.lang))
+        self.assertEqual((image.width(), image.height()), (2480, 3508))
+        # Logo in the upper left and a black patch in the colour strip.
+        self.assertLess(image.pixelColor(220, 220).green(), 210)
+        self.assertLess(image.pixelColor(1110, 2120).red(), 20)
+        with patch("printerpenguin.testpage.QMessageBox.question", return_value=0), \
+                patch("printerpenguin.testpage.SendJob") as send:
+            dialog.direct()
+            send.assert_not_called()
+        dialog.close()
+        demo = Window(examples(), self.preferences)
+        self.addCleanup(demo.close)
+        d = PrintPage(demo)
+        self.assertEqual([b.text() for b in d.findChildren(QPushButton)], ["PDF opslaan…", "Sluiten"])
+        d.close()
+        w.views[0].deselect()
+        self.assertFalse(w.print_action.isEnabled())
+
+    def test_properties_and_csv(self):
+        labels = []
+
+        def capture():
+            dialog = self.app.activeModalWidget()
+            labels.extend(l.text() for l in dialog.findChildren(QLabel))
+            dialog.accept()
+
+        button = next(b for b in self.w.details.widget().findChildren(QPushButton)
+                      if b.text() == "Eigenschappen…")
+        QTimer.singleShot(0, capture)
+        button.click()
+        self.assertIn("0", labels)
+        self.assertIn("Lade 1 · A4 · 68 / 100 vellen", labels)
+        path = self.temp / "properties.csv"
+        export_csv(path, [self.w.current], "en")
+        with path.open(encoding="utf-8-sig") as file:
+            row = next(csv.DictReader(file, delimiter=";"))
+        self.assertEqual(row["Queued jobs"], "0")
+        self.assertEqual(row["Two-sided printing"], "Yes")
+        self.assertIn("68 / 100 sheets", row["Paper trays"])
+
+    def test_manual_topics_search_and_language(self):
+        w = self.w
+        action = next(a for a in w.findChildren(QAction) if a.text() == "Handleiding")
+        self.assertEqual(action.shortcut().toString(), "F1")
+        action.trigger()
+        self.app.processEvents()
+        m = w.manual
+        self.assertTrue(m.isVisible())
+        self.assertFalse(m.isModal())
+        self.assertEqual(m.index, -1)
+        self.assertGreaterEqual(len(m.positions), 9)
+        for i in range(len(m.positions)):
+            m.next.click()
+            self.assertEqual(m.index, i)
+        self.assertFalse(m.next.isEnabled())
+        m.previous.click()
+        self.assertEqual(m.index, len(m.positions) - 2)
+        m.contents.click()
+        self.assertEqual(m.index, -1)
+        self.assertEqual(m.browser.verticalScrollBar().value(), 0)
+        m.browser.anchorClicked.emit(QUrl("#topic-3"))
+        self.assertEqual(m.index, 3)
+        m.search.setText("snmp")
+        count = len(m.browser.extraSelections())
+        self.assertGreater(count, 1)
+        QTest.keyClick(m.search, Qt.Key.Key_Return)
+        self.assertEqual(m.browser.textCursor().selectedText().lower(), "snmp")
+        m.find(-1)
+        self.assertEqual(m.match, count - 1)
+        m.find()
+        self.assertEqual(m.match, 0)
+        m.search.setText("geen-enkele-treffer")
+        self.assertEqual(m.status.text(), "Geen treffers")
+        self.choose_language("en")
+        self.assertEqual(m.contents.text(), "Contents")
+        self.assertEqual(m.status.text(), "No matches")
+        m.search.clear()
+        self.assertIn("Shift+F3", m.status.text())
+        m.close()
+        w.help()
+        self.assertIs(w.manual, m)
+        w.close()
+        self.assertFalse(m.isVisible())
 
     def choose_language(self, code, cancel=False, window=None):
         w = window or self.w
@@ -226,9 +325,9 @@ class WindowTests(unittest.TestCase):
         self.assertIn("Last scan at", w.statusBar().currentMessage())
         self.assertIn("Black", [l.text() for l in w.details.widget().findChildren(QLabel)])
         self.assertEqual(AboutDialog(w).windowTitle(), "About PrinterPenguin")
-        with patch("printerpenguin.window.QMessageBox.information") as show:
-            w.help()
-            self.assertIn("Open printer page", show.call_args.args[2])
+        w.help()
+        self.assertIn("Open printer page", w.manual.browser.toPlainText())
+        w.manual.close()
         w.search.setText("black warning")
         self.assertEqual(w.views[0].topLevelItemCount(), 1)
         w.search.clear()

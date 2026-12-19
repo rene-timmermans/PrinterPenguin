@@ -71,6 +71,22 @@ class Supply:
 
 
 @dataclass
+class Tray:
+    name: str
+    media: str
+    level: int | None
+    maximum: int | None
+    sheets: bool
+
+    def reading(self, t):
+        value = t("Aanwezig" if self.level == -3 else "Onbekend")
+        if self.level is not None and self.level >= 0:
+            maximum = f" / {self.maximum}" if self.maximum and self.maximum > 0 else ""
+            value = f"{self.level}{maximum} " + t("vellen" if self.sheets else "eenheden")
+        return " · ".join(filter(None, (self.media, value)))
+
+
+@dataclass
 class Printer:
     ip: str
     name: str = ""
@@ -86,13 +102,47 @@ class Printer:
     web: tuple[str, ...] = ()
     seen: datetime = field(default_factory=datetime.now)
     missing: bool = False
+    firmware: str = ""
+    jobs: int | None = None
+    accepting: bool | None = None
+    color_supported: bool | None = None
+    duplex: bool | None = None
+    trays: list[Tray] = field(default_factory=list)
+    extra: dict[str, str] = field(default_factory=dict)
+    print_uri: str = ""
+    print_format: str = ""
+    a4: bool = False
+    ipp_version: tuple[int, int] = (1, 1)
+
+    PROPERTY_LABELS = ("Firmware", "Opdrachten in wachtrij", "Neemt opdrachten aan",
+                       "Afdrukken in kleur", "Dubbelzijdig", "Papierladen",
+                       "Resoluties", "Pagina’s/min", "Kleurenpagina’s/min", "Standaardpapier",
+                       "Beschikbaar papier", "Papierbronnen", "Papierformaten", "Papiersoorten",
+                       "Bestandsformaten", "Printertalen",
+                       "Afwerking", "Afdrukstanden", "IPP-versies", "Organisatie", "Afdeling",
+                       "Hostnaam", "UUID", "Zwart-witafdrukken", "Kleurafdrukken", "Dubbelzijdige afdrukken",
+                       "Kopieën", "Kopieën zwart-wit", "Kopieën kleur", "Scans", "Bedieningspaneel", "Scanner",
+                       "Scannerversie", "Scannertypen", "Scanresoluties")
+
+    def properties(self, t):
+        flags = [None if flag is None else t("Ja" if flag else "Nee")
+                 for flag in (self.accepting, self.color_supported, self.duplex)]
+        trays = "\n".join(
+            (tray.name or t("Lade {}").format(i)) + " · " + tray.reading(t)
+            for i, tray in enumerate(self.trays, 1))
+        values = [self.firmware, self.jobs, *flags, trays]
+        values.extend(self.extra.get(key) for key in self.PROPERTY_LABELS[len(values):])
+        return {t(key): "" if value is None else str(value)
+                for key, value in zip(self.PROPERTY_LABELS, values, strict=True)}
 
     def identify(self):
         if not self.brand:
             for brand in ("HP", "Hewlett-Packard", "Hewlett Packard", "Brother", "Epson",
                           "Canon", "Samsung", "Kyocera", "Lexmark", "Ricoh", "Xerox", "OKI",
                           "Konica Minolta", "Zebra", "Sharp", "Fujifilm", "Toshiba", "Dell",
-                          "Pantum", "Dymo", "Seiko", "Riso", "Kodak", "Utax"):
+                          "Pantum", "Dymo", "Seiko", "Riso", "Kodak", "Utax", "Bixolon", "TSC",
+                          "SATO", "Citizen", "Star Micronics", "Intermec", "Honeywell", "Lanier",
+                          "Savin", "Olivetti", "Sindoh", "Triumph-Adler", "Develop"):
                 if re.search(r"\b" + brand + r"\b", self.model + " " + self.name, re.I):
                     self.brand = "HP" if brand.startswith("Hewlett") else brand
                     break

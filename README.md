@@ -14,7 +14,7 @@ naast elkaar zien. Klik op een rij om de details van die printer te bekijken.
 ## Wat het kan
 
 **Printers vinden**
-- Zoek via wifi of ethernet naar printers met Bonjour, SNMP en IPP. Je hoeft ze vooraf niet op je computer te installeren.
+- Zoek via wifi of ethernet naar printers met Bonjour, WSD, SNMP en IPP. Je hoeft ze vooraf niet op je computer te installeren.
 - Kies een netwerk, een kleiner subnet of één IP-adres. Laat de lijst automatisch verversen of scan opnieuw met **F5**.
 - Bekijk merk, model, IP-adres, locatie, serienummer en tellerstand voor zover de printer die doorgeeft.
 
@@ -28,38 +28,45 @@ naast elkaar zien. Klik op een rij om de details van die printer te bekijken.
 - Klik op een lege plek in de lijst of in de filterbalk om de selectie op alle drie de tabbladen op te heffen.
 - Kies in de printerdetails onder **Printerpagina openen** voor **HTTPS** of **HTTP** om de beheerpagina in je browser te openen.
 - Zoek op naam, merk, locatie of IP-adres en exporteer het gefilterde overzicht naar CSV.
+- Bekijk bij **Eigenschappen…** de papierladen, firmware, wachtrij, dubbelzijdige afdrukmogelijkheden en scannerfuncties. Welke gegevens je ziet, verschilt [per merk en model](docs/printers.md).
+- Open met **Ctrl+P** een [testpagina](docs/testpagina.png) met logo, opdrachtgegevens en kleur- en lijnproeven. Druk af via het systeem of rechtstreeks met IPP, of sla de pagina op als PDF.
+- Open met **F1** de [doorzoekbare handleiding](docs/handleiding.png) met inhoudsopgave en knoppen voor het vorige en volgende onderwerp.
 
 De [handleiding](docs/handleiding.md) beschrijft de sneltoetsen, SNMP-instellingen en de gegevens uit de
 [Printer-MIB (RFC 3805)](https://www.rfc-editor.org/rfc/rfc3805.html).
 
 ## Installeren
 
+Download het pakket voor jouw systeem bij de nieuwste [release](https://github.com/rene-timmermans/PrinterPenguin/releases/latest).
+
 **Linux** — Download het pakket voor jouw distributie en voer het installatiecommando uit in de downloadmap.
 De pakketbeheerder installeert Python, Qt en de andere benodigde onderdelen. Start PrinterPenguin daarna via
 **Kantoor** in het KDE-toepassingenmenu of met `printerpenguin`.
 
-| Distributie | Download 0.2.1 | Installeren | Verwijderen |
+| Distributie | Download 0.3.0 | Installeren | Verwijderen |
 | --- | --- | --- | --- |
-| Arch Linux | [Arch-pakket](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.2.1/printerpenguin-0.2.1-1-any.pkg.tar.zst) | `sudo pacman -U ./printerpenguin-0.2.1-1-any.pkg.tar.zst` | `sudo pacman -R printerpenguin` |
-| Debian 13 en Ubuntu 26.04 | [DEB](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.2.1/printerpenguin_0.2.1-1_all.deb) | `sudo apt install ./printerpenguin_0.2.1-1_all.deb` | `sudo apt remove printerpenguin` |
-| Fedora | [RPM](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.2.1/printerpenguin-0.2.1-1.noarch.rpm) | `sudo dnf install ./printerpenguin-0.2.1-1.noarch.rpm` | `sudo dnf remove printerpenguin` |
+| Arch Linux | [Arch-pakket](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.3.0/printerpenguin-0.3.0-1-any.pkg.tar.zst) | `sudo pacman -U ./printerpenguin-0.3.0-1-any.pkg.tar.zst` | `sudo pacman -R printerpenguin` |
+| Debian 13 en Ubuntu 26.04 | [DEB](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.3.0/printerpenguin_0.3.0-1_all.deb) | `sudo apt install ./printerpenguin_0.3.0-1_all.deb` | `sudo apt remove printerpenguin` |
+| Fedora | [RPM](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.3.0/printerpenguin-0.3.0-1.noarch.rpm) | `sudo dnf install ./printerpenguin-0.3.0-1.noarch.rpm` | `sudo dnf remove printerpenguin` |
 
 Op Ubuntu is de pakketbron *universe* nodig. Je kunt PrinterPenguin ook
 [vanuit de broncode starten](docs/broncode.md).
 
-**Windows 10 en 11 (64-bit)** — Start het [installatieprogramma](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.2.1/printerpenguin-0.2.1-windows-x64-setup.exe).
+**Windows 10 en 11 (64-bit)** — Start het [installatieprogramma](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.3.0/printerpenguin-0.3.0-windows-x64-setup.exe).
 Standaard installeer je PrinterPenguin voor je eigen account. Verwijderen kan via **Instellingen → Apps**.
-Voor gebruik zonder installatie pak je de [draagbare ZIP](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.2.1/printerpenguin-0.2.1-windows-x64.zip)
+Voor gebruik zonder installatie pak je de [draagbare ZIP](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.3.0/printerpenguin-0.3.0-windows-x64.zip)
 volledig uit en open je `PrinterPenguin.exe`. Python en Qt zijn inbegrepen. De Windows-bestanden zijn niet digitaal ondertekend.
 
 De app start in het Nederlands. Kies via **Instellingen → Taal / Language** een taal en klik op **Toepassen**.
 Gebruik `--demo` om de app te bekijken met fictieve printers, zonder netwerkverkeer.
 
 Bij de eerste start scant de app het lokale IPv4-netwerk. Gebruik de app op een vertrouwd netwerk dat je mag beheren.
-Printers die niet antwoorden op Bonjour, SNMP of IPP kunnen ontbreken. Kijk dan bij **Instellingen** en controleer
+Printers die niet antwoorden op Bonjour, WSD, SNMP of IPP kunnen ontbreken. Kijk dan bij **Instellingen** en controleer
 het netwerkbereik, de SNMP-versie en de leescommunity.
 
 ## Wat er nieuw is
+
+**[0.3.0](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.3.0)** Ondersteuning voor meer printers. Bekijk de extra eigenschappen, druk een testpagina af en doorzoek de ingebouwde handleiding. De tekst **Printerpagina openen** staat links uitgelijnd met het model en de status.
 
 **[0.2.1](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.2.1)** Ook met één printer kun je de selectie opheffen.
 De knoppen voor de printerpagina staan onder een eigen kop in de printerdetails.
@@ -68,7 +75,7 @@ De zwarte inktbalk is nu ook in het donkere thema zwart. In KDE vind je PrinterP
 **[0.2.0](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.2.0)** Selecteer een rij om de printerdetails te bekijken. De browser blijft dicht.
 Via **Instellingen** wissel je direct tussen Nederlands en Engels. PrinterPenguin onthoudt je taalkeuze.
 
-**[0.1.1](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.1.1)** PrinterPenguin leest nu de status en alle zes inktstanden van de Canon PIXMA G650.
+**[0.1.1](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.1.1)** Ondersteuning voor meer printers.
 Bij de printerdetails zie je ook hoeveel ruimte de onderhoudscartridge (MC) nog heeft.
 
 **[0.1.0](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.1.0)** De eerste versie brengt de printerlijst, verbruiksartikelen en meldingen samen in één venster.

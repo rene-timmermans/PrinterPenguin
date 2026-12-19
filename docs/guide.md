@@ -11,7 +11,9 @@ To switch back, open **Settings**, choose **Nederlands** and click **Apply**.
 PrinterPenguin remembers your language for your account. Printer names and locations stay as configured.
 Messages supplied by the printer itself may appear in a different language.
 
-## Check a printer
+## Find and select printers
+
+Choose your network in the toolbar. After the first scan, press **F5** to scan again or **Esc** to stop. In KDE you can find PrinterPenguin under **Office**.
 
 - **Printers** lists device status, brand, model, IP address, ink or toner levels, web access and alerts.
   Click a column heading to sort. **Toner / ink** sorts by the lowest known percentage for each printer.
@@ -20,30 +22,63 @@ Messages supplied by the printer itself may appear in a different language.
   Press **F8** to hide or show it.
 - Click an empty area of the list or the filter bar to clear the selection on all three tabs.
   The selection stays empty across scans until you choose another row.
+
+## Printer details and management page
+
+- Select **Properties…** to see trays, firmware, the print queue and support for colour and two-sided printing. This button appears when the printer reports additional details. An empty queue shows zero jobs. If the count is unknown the row is omitted.
+- A tray showing **68 / 100 sheets** has 68 sheets left out of 100. **Present** means the printer detects paper without reporting the exact number.
 - Under **Open printer page** in the details panel, choose **HTTPS** or **HTTP** to open the management page.
   Only available protocols appear here and in the right-click menu. **Enter** and **Ctrl+O** use HTTPS when available.
+
+- Depending on the device, you may also see resolutions, print speed, paper sizes, finishing options, file formats, counters and scanner capabilities. These properties are included in the CSV export. See the [manufacturer overview in Dutch](https://github.com/rene-timmermans/PrinterPenguin/blob/main/docs/printers.md) for data sources.
+
+## Print a test page
+
+Select a printer and click **Test page…** or press **Ctrl+P**. Check the logo, colour patches, grey steps, fine lines and text. The preview identifies the selected device. The final sheet includes the actual job settings.
+
+- **Print…** opens the system print dialog. Check the selected queue even if only one printer appears in the list. The sheet includes the destination, paper size, orientation, rendering resolution, colour mode, duplex setting and number of copies.
+- **Print directly…** appears for compatible IPP printers accepting jobs. Load A4 paper and check the address before confirming. PrinterPenguin sends a single PDF or a 300 dpi image for printers that need JPEG. The device controls the final print settings. IPPS requires a trusted certificate. IPP sends the document over the network without encryption.
+- **Save PDF…** saves one A4 sheet, including the selected printer name and IP address. Demo mode only allows preview and PDF export.
+
+A confirmation means the printer accepted the job. If in doubt, check the queue before resubmitting. PrinterPenguin never automatically resends a job.
+
+## Ink, toner and maintenance
+
 - **Supplies** lists the type, colour, level and description of each item. *Present* means the printer reports
   some supply remaining without a number. *Unknown* means there is no usable reading.
 - A **maintenance cartridge (MC)** collects waste ink. If a printer reports 10% used, PrinterPenguin shows
   **90% free**. Waste containers do not affect sorting by ink level.
+
+## Alerts and automatic scans
+
 - **Alerts** lists errors, warnings and information reported by the printer.
 - **Auto scan** waits two minutes by default after each scan. A previously detected printer that stops
   responding stays in the list with its last readings and its web links disabled. Stopping a scan early
   leaves the status of the other printers intact.
+
+## Filter and export
+
+Type a name, brand, location or IP address into the filter bar. Combine it with **With alerts**, **With errors** or **No response**. Clear the text and choose **All printers** to see every printer again.
+
 - **Export** saves the filtered list as a CSV file in the selected language, including serial numbers and
   IP addresses. The inventory and network settings are kept in memory only for the current session.
+
+## Keyboard shortcuts
 
 | Shortcut | Action |
 | --- | --- |
 | F5 / Esc | Scan / stop scanning |
 | Ctrl+R | Toggle auto scan |
+| Ctrl+P | Preview, print or save a test page |
 | Ctrl+F | Focus the search box |
 | Ctrl+1, 2 or 3 | Choose a tab |
 | Enter or Ctrl+O | Open the selected printer page |
 | F8 | Show or hide printer details |
 | Ctrl+, | Open settings |
 | Ctrl+Shift+S | Export to CSV |
-| F1 | Show help |
+| F1 | Open the manual |
+
+In the manual, use **Contents**, **Previous** and **Next** to navigate between topics. Press **Ctrl+F** to search the entire manual. **Enter** and **F3** select the next match, **Shift+F3** the previous one. You can keep the manual open alongside the printer list.
 
 ## Network and discovery
 
@@ -59,10 +94,17 @@ Leave the range blank to use the default.
    and the [Host Resources MIB](https://www.rfc-editor.org/rfc/rfc2790.html) for names, supplies, counters,
    status and alerts.
 3. [IPP](https://www.rfc-editor.org/rfc/rfc8011.html) on TCP 631 uses the advertised path or `/ipp/print`.
-   IPP over TLS is supported. IPP can fill in readings missing from SNMP.
+   If the path is missing, it also tries `/ipp/printer` and `/ipp`. IPP over TLS is supported. [Standard tray and supply data](https://ftp.pwg.org/pub/pwg/candidates/cs-ippnodriver20-20230301-5100.13.pdf) and [IPP counters](https://www.iana.org/assignments/ipp-registrations/ipp-registrations.xhtml) can fill gaps in SNMP readings.
 4. For recognised printers, HTTP HEAD requests check HTTPS on port 443 and HTTP on port 80 without
    following redirects or sending credentials. Local status checks accept self-signed certificates.
    Your browser performs its own certificate checks when you open a printer page.
+
+5. For network ranges, WSD printer discovery runs on UDP 3702 alongside Bonjour. Only the sender within the selected range is considered. Links supplied in replies are ignored.
+6. For recognised printers, PrinterPenguin reads eSCL scanner capabilities without scanning a document. SNMP also reads the [ENTITY MIB](https://www.rfc-editor.org/rfc/rfc6933.html) and manufacturer-specific data. Bonjour may indicate ports 80, 443 or 8631 instead of the default IPP port 631.
+
+## Read community and missing printers
+
+The read community is the access code for reading printer data over SNMP. The field masks the characters. You do not need the printer administrator password.
 
 The default is **SNMPv2c** with the read community `public`. You can choose SNMPv1, change the read
 community or turn SNMP off. Both versions send the community in plain text. Use a read-only community.

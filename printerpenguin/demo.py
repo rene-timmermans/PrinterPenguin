@@ -1,5 +1,5 @@
 """Fictional printers for offline UI preview and tests."""
-from .model import Printer, Supply
+from .model import Printer, Supply, Tray
 
 
 def examples():
@@ -23,6 +23,10 @@ def examples():
             p.supplies.append(Supply(f"{kind} · {color}", kind, color, level))
         if i == 1:
             p.supplies.append(Supply("Drumeenheid", "Drum", "", 60))
+        if i in (0, 5):
+            p.jobs, p.accepting, p.color_supported, p.duplex = 0, True, True, i == 0
+            p.trays = [Tray("", "A4", 68, 100, True)]
+            p.firmware = "1.20"
         if i == 6:
             p.missing = True
         result.append(p)

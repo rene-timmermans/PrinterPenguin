@@ -1,33 +1,27 @@
 """Translate at display time so scans, protocol values and device identities stay intact."""
 
-HELP = {
-    "nl": (
-        "Kies je lokale netwerk. Met F5 zoek je naar printers via Bonjour, SNMP en IPP. "
-        "In Instellingen kun je de taal kiezen en het bereik beperken tot een subnet of één adres.\n\n"
-        "Klik op een rij om de printerdetails te bekijken. Klik op een lege plek in de lijst "
-        "of in de filterbalk om de selectie op te heffen.\n\n"
-        "Kies onder ‘Printerpagina openen’ voor HTTP of HTTPS. Dit kan ook via de rechtermuisknop.\n\n"
-        "Gebruik Ctrl+F om te filteren, F8 voor de details en Esc om te stoppen. "
-        "Automatisch scannen werkt zolang dit venster open is.\n\n"
-        "Onbekend betekent dat de printer geen bruikbare meting doorgeeft. "
-        "Bij een afvalbak zie je hoeveel ruimte nog vrij is.\n\n"
-        "Voor SNMP gebruikt PrinterPenguin de Printer-MIB (RFC 3805) en de Host Resources MIB (RFC 2790)."
-    ),
-    "en": (
-        "Select your local network. Press F5 to scan for printers using Bonjour, SNMP and IPP. "
-        "In Settings you can choose a language and limit the scan to a subnet or a single address.\n\n"
-        "Select a row to see printer details. Click an empty area of the list or the filter bar "
-        "to clear the selection.\n\n"
-        "Choose HTTP or HTTPS under ‘Open printer page’ or in the right-click menu.\n\n"
-        "Press Ctrl+F to filter, F8 to toggle details and Esc to stop scanning. "
-        "Auto scan runs while this window is open.\n\n"
-        "Unknown means the printer hasn't provided a usable reading. "
-        "Waste levels show the space left in the container.\n\n"
-        "PrinterPenguin uses the Printer MIB (RFC 3805) and Host Resources MIB (RFC 2790) for SNMP."
-    ),
-}
 
 EN = {
+    "Testpagina": "Test page", "Testpagina…": "Test page…",
+    "Afdrukvoorbeeld": "Print preview", "Geselecteerde printer": "Selected printer",
+    "Afdrukdoel": "Destination", "Datum en tijd": "Date and time", "Papier": "Paper",
+    "Afdrukopdracht": "Print job", "Uitvoer": "Output", "Pagina’s / exemplaren": "Pages / copies",
+    "Kleur en grijstinten": "Colour and greyscale", "Lijnen en tekst": "Lines and text",
+    "Vectoren": "Vectors", "Staand": "Portrait", "Liggend": "Landscape", "Grijstinten": "Greyscale",
+    "Lange zijde": "Long edge", "Korte zijde": "Short edge", "Enkelzijdig": "One-sided",
+    "Automatisch": "Automatic", "Afdrukken…": "Print…", "PDF opslaan…": "Save PDF…",
+    "Rechtstreeks afdrukken…": "Print directly…", "Afdrukken mislukt.": "Printing failed.",
+    "PDF opslaan mislukt.": "Could not save PDF.",
+    "Kies in het afdrukvenster de wachtrij voor {} ({}).": "Select the queue for {} ({}) in the print dialog.",
+    "Eén A4-testpagina als {} naar {} sturen?": "Send one A4 test page as {} to {}?",
+    "Deze IPP-verbinding is onversleuteld.": "This IPP connection is unencrypted.",
+    "Testpagina verzenden…": "Sending test page…",
+    "De printer heeft de opdracht aangenomen.": "The printer accepted the job.",
+    "Geen bevestiging ontvangen. Controleer de wachtrij vóór je opnieuw afdrukt.":
+        "No confirmation received. Check the queue before printing again.",
+    "Certificaat niet vertrouwd. Gebruik het afdrukvenster van het systeem.":
+        "Untrusted certificate. Use the system print dialog.",
+    "Printer weigert de opdracht (IPP {}).": "Printer rejected the job (IPP {}).",
     # Menus, actions and views
     "&Bestand": "&File",
     "Beel&d": "&View",
@@ -45,7 +39,19 @@ EN = {
     "Netwerken vernieuwen": "Refresh networks",
     "Afsluiten": "Quit",
     "Filteren": "Filter",
-    "PrinterPenguin gebruiken": "Using PrinterPenguin",
+    "Handleiding": "User manual",
+    "Zoeken in de handleiding…": "Search the manual…",
+    "Inhoud": "Contents",
+    "Vorige": "Previous",
+    "Volgende": "Next",
+    "Terug naar de inhoudsopgave": "Back to the contents",
+    "Vorig onderwerp": "Previous topic",
+    "Volgend onderwerp": "Next topic",
+    "Ctrl+F zoeken · F3 volgende treffer · Shift+F3 vorige treffer":
+        "Ctrl+F search · F3 next match · Shift+F3 previous match",
+    "Geen treffers": "No matches",
+    "Treffer {} van {}": "Match {} of {}",
+    "Aantal treffers: {}": "Matches: {}",
     "Over PrinterPenguin": "About PrinterPenguin",
     "Openen via {}": "Open via {}",
     "IP-adres kopiëren": "Copy IP address",
@@ -74,6 +80,26 @@ EN = {
     "Locatie": "Location",
     "Serienummer": "Serial number",
     "Teller": "Counter",
+    "Eigenschappen…": "Properties…",
+    "Eigenschappen van {}": "Properties of {}",
+    "Opdrachten in wachtrij": "Queued jobs",
+    "Neemt opdrachten aan": "Accepting jobs",
+    "Afdrukken in kleur": "Colour printing",
+    "Dubbelzijdig": "Two-sided printing",
+    "Papierladen": "Paper trays",
+    "Lade {}": "Tray {}",
+    "Resoluties": "Resolutions", "Pagina’s/min": "Pages/min", "Kleurenpagina’s/min": "Colour pages/min",
+    "Standaardpapier": "Default media", "Beschikbaar papier": "Loaded media",
+    "Papierbronnen": "Paper sources", "Bestandsformaten": "Document formats",
+    "Papierformaten": "Paper sizes", "Papiersoorten": "Paper types",
+    "Printertalen": "Printer languages", "Afwerking": "Finishing", "Afdrukstanden": "Print modes",
+    "IPP-versies": "IPP versions", "Organisatie": "Organisation", "Afdeling": "Department",
+    "Hostnaam": "Host name", "Zwart-witafdrukken": "Monochrome prints", "Kleurafdrukken": "Colour prints",
+    "Dubbelzijdige afdrukken": "Two-sided prints", "Kopieën zwart-wit": "Monochrome copies",
+    "Kopieën": "Copies", "Kopieën kleur": "Colour copies", "Bedieningspaneel": "Control panel",
+    "Scannertypen": "Scanner inputs",
+    "Scannerversie": "Scanner version", "Scanresoluties": "Scan resolutions",
+    "Ja": "Yes", "Nee": "No", "Sluiten": "Close",
     "Toner / inkt": "Toner / ink",
     "Toner en inkt": "Toner and ink",
     "Webpagina": "Web page",

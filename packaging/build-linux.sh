@@ -10,7 +10,7 @@ case "$family" in
     debian)
         apt-get -o Acquire::Retries=3 update
         apt-get install -y --no-install-recommends python3 python3-pyside6.qtcore python3-pyside6.qtgui \
-            python3-pyside6.qtwidgets python3-pyside6.qttest python3-pyside6.qtnetwork \
+            python3-pyside6.qtwidgets python3-pyside6.qtprintsupport python3-pyside6.qttest python3-pyside6.qtnetwork \
             qt6-qpa-plugins fonts-dejavu-core iproute2 desktop-file-utils
         ;;
     fedora)

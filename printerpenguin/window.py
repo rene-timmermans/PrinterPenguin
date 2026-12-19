@@ -15,7 +15,10 @@ from PySide6.QtWidgets import (
 
 from . import discovery
 from .about import AboutDialog
-from .i18n import HELP, Language
+from .i18n import Language
+from .manual import Manual
+from .model import Printer
+from .testpage import PrintPage
 from .widgets import Details, Settings, add_rows, icon, plain, tables
 
 
@@ -64,10 +67,11 @@ def export_csv(path, printers, language="nl"):
         writer = csv.writer(file, delimiter=";")
         headers = ["Printer", "Status", "Merk", "Model", "IP-adres", "Locatie", "Serienummer",
                    "Teller", "Toner / inkt", "Meldingen", "Webpagina", "Bron", "Laatst gezien"]
-        writer.writerow(map(t, headers))
+        writer.writerow(map(t, [*headers, *Printer.PROPERTY_LABELS]))
         for p in printers:
             fields = (p.name, t(p.status), p.brand, p.model, p.ip, p.location, p.serial, t.counter(p.counter),
-                      t.ink_text(p), t.summary(p), p.url, ", ".join(p.sources), p.seen.isoformat(timespec="seconds"))
+                      t.ink_text(p), t.summary(p), p.url, ", ".join(p.sources), p.seen.isoformat(timespec="seconds"),
+                      *p.properties(t).values())
             writer.writerow("'" + f if f.lstrip().startswith(("=", "+", "-", "@")) else f for f in fields)
 
 
@@ -76,6 +80,7 @@ class Window(QMainWindow):
         super().__init__()
         self.preferences = preferences if preferences is not None else QSettings("Infodatek", "PrinterPenguin")
         self.lang = Language(self.preferences.value("language", "nl"))
+        self.manual = None
         self.status_message = ("", ())
         self.demo = demo is not None
         self.samples = demo
@@ -185,6 +190,7 @@ class Window(QMainWindow):
         self.auto = action("chronometer", "Automatisch scannen", self.schedule, "Ctrl+R", True)
         self.visit = action("internet-web-browser", "Printerpagina openen", self.open_current, "Ctrl+O")
         self.addAction(self.visit)
+        self.print_action = action("document-print", "Testpagina…", self.test_page, "Ctrl+P")
         self.export = action("document-export", "Exporteren…", self.save, "Ctrl+Shift+S")
         self.configure = action("configure", "Instellingen…", self.settings, "Ctrl+,")
         self.read_networks = action("network-connect", "Netwerken vernieuwen", self.reload_and_scan)
@@ -198,6 +204,7 @@ class Window(QMainWindow):
             return item
 
         file = menu("&Bestand")
+        file.addAction(self.print_action)
         file.addAction(self.export)
         file.addSeparator()
         file.addAction(action("application-exit", "Afsluiten", self.close, "Ctrl+Q"))
@@ -212,7 +219,7 @@ class Window(QMainWindow):
         config = menu("&Instellingen")
         config.addAction(self.configure)
         help_menu = menu("&Help")
-        help_menu.addAction(action("help-contents", "PrinterPenguin gebruiken", self.help, "F1"))
+        help_menu.addAction(action("help-contents", "Handleiding", self.help, "F1"))
         help_menu.addAction(action("help-about", "Over PrinterPenguin", self.about))
         toolbar = QToolBar("Hoofdwerkbalk", self)
         self.toolbar = toolbar
@@ -224,7 +231,7 @@ class Window(QMainWindow):
         toolbar.addSeparator()
         toolbar.addWidget(self.network)
         toolbar.addSeparator()
-        toolbar.addActions([panel, self.export])
+        toolbar.addActions([panel, self.print_action, self.export])
         toolbar.addSeparator()
         toolbar.addAction(self.configure)
         config.addAction(toolbar.toggleViewAction())
@@ -235,6 +242,8 @@ class Window(QMainWindow):
 
     def retranslate(self):
         t = self.lang
+        if self.manual:
+            self.manual.reload(t)
         if self.demo:
             self.printers = {p.ip: replace(p, name=t(p.name), location=t(p.location)) for p in self.samples}
         self.setWindowTitle("PrinterPenguin" + (" — " + t("Voorbeeldgegevens") if self.demo else ""))
@@ -380,6 +389,8 @@ class Window(QMainWindow):
             self.timer.start(self.minutes * 60_000)
 
     def closeEvent(self, event):
+        if self.manual:
+            self.manual.close()
         self.timer.stop()
         if self.worker:
             self.stop()
@@ -409,6 +420,7 @@ class Window(QMainWindow):
     def selection(self):
         p = self.current
         self.visit.setEnabled(bool(p and p.url and not self.demo))
+        self.print_action.setEnabled(p is not None)
         self.export.setEnabled(bool(self.printers))
         self.details.display(p, self.lang)
 
@@ -502,8 +514,15 @@ class Window(QMainWindow):
         menu.addAction(icon("edit-copy"), self.lang("IP-adres kopiëren"),
                        lambda: QApplication.clipboard().setText(p.ip))
         menu.addAction(icon("document-properties"), self.lang("Details tonen"), self.dock.show)
+        menu.addAction(self.print_action)
         menu.exec(view.viewport().mapToGlobal(point))
         menu.deleteLater()
+
+    def test_page(self):
+        if self.current:
+            dialog = PrintPage(self)
+            dialog.exec()
+            dialog.deleteLater()
 
     def save(self):
         path, _ = QFileDialog.getSaveFileName(self, self.lang("Printeroverzicht exporteren"),
@@ -516,7 +535,14 @@ class Window(QMainWindow):
                 QMessageBox.warning(self, self.lang("Exporteren mislukt"), str(exc))
 
     def help(self):
-        QMessageBox.information(self, self.lang("PrinterPenguin gebruiken"), HELP[self.lang.code])
+        if self.manual is None:
+            self.manual = Manual(self.lang)
+            self.destroyed.connect(self.manual.deleteLater)
+        if self.manual.isMinimized():
+            self.manual.showNormal()
+        self.manual.show()
+        self.manual.raise_()
+        self.manual.activateWindow()
 
     def about(self):
         dialog = AboutDialog(self)

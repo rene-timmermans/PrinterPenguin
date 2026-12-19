@@ -19,6 +19,10 @@ class Hint:
     location: str = ""
     resource: str = "ipp/print"
     secure: bool = False
+    brand: str = ""
+    color: bool | None = None
+    duplex: bool | None = None
+    port: int = 631
 
 
 def question(service, multicast=False):
@@ -67,6 +71,11 @@ def parse(buf):
             if (len(name) == 4 and name[1].lower() in SERVICES
                     and name[2].lower() == "_tcp" and name[3].lower() == "local"):
                 attrs = records.setdefault(name, {})
+                if kind == 33 and size >= 6 and name[1].lower() in ("_ipp", "_ipps"):
+                    port = struct.unpack_from(">H", buf, pos+4)[0]
+                    # Never send an IPP request to a raw print socket.
+                    if port in (80, 443, 631, 8631):
+                        attrs[None] = port
                 while kind == 16 and pos < end:
                     length = buf[pos]
                     pos += 1
@@ -78,8 +87,13 @@ def parse(buf):
         return None
     name = min(records, key=lambda x: SERVICES.index(x[1].lower()))
     txt = records[name]
-    return Hint(clean(name[0]), txt.get("ty", ""), txt.get("note", ""),
-                txt.get("rp") or "ipp/print", name[1].lower() == "_ipps")
+
+    def flag(key):
+        return {"t": True, "f": False, "true": True, "false": False}.get(txt.get(key, "").lower())
+
+    return Hint(clean(name[0]), txt.get("ty") or txt.get("usb_mdl", ""), txt.get("note", ""),
+                txt.get("rp") or "ipp/print", name[1].lower() == "_ipps",
+                txt.get("usb_mfg", ""), flag("color"), flag("duplex"), txt.get(None, 631))
 
 
 def listener(local):

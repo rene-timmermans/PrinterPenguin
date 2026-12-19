@@ -4,7 +4,7 @@ import struct
 import unittest
 from unittest.mock import patch, AsyncMock
 
-from printerpenguin import bonjour, discovery, ipp, mib, snmp
+from printerpenguin import bonjour, discovery, ipp, mib, snmp, multifunction
 from printerpenguin.i18n import Language
 from printerpenguin.model import Printer, Supply
 
@@ -18,6 +18,8 @@ def packet(keys, version, community, ident, next_entry, data):
             raw = b"\x82\0"
         elif isinstance(value, bytes):
             raw = snmp.tlv(4, value)
+        elif isinstance(value, tuple):
+            raw = snmp.identifier(value)
         else:
             raw = snmp.integer(value)
         pairs.append(snmp.tlv(48, snmp.identifier(match or key) + raw))
@@ -74,9 +76,14 @@ class MibTests(unittest.IsolatedAsyncioTestCase):
         base = "1.3.6.1.2.1."
         records = {
             "1.1.0": b"Network print server " * 10, "1.5.0": b"office.local",
+            "1.2.0": snmp.oid("1.3.6.1.4.1.2435.123"),
+            "47.1.1.1.1.5.8": 3, "47.1.1.1.1.9.8": b"1.0.2",
+            "43.16.5.1.2.7.1": b"Open cover",
             "1.6.0": b"Etage 1", "25.3.2.1.3.7": b"Brother Model X",
             "25.3.5.1.1.7": 4, "25.3.5.1.2.7": b"\x20",
             "43.5.1.1.16.7": b"Balie", "43.5.1.1.17.7": b"SN12345",
+            "43.8.2.1.8.7.12": 8, "43.8.2.1.9.7.12": 500, "43.8.2.1.10.7.12": 115,
+            "43.8.2.1.12.7.12": b"A4", "43.8.2.1.13.7.12": b"Cassette",
             "43.10.2.1.3.7.2": 7, "43.10.2.1.4.7.2": 10402,
             "43.11.1.1.3.7.4": 9, "43.11.1.1.4.7.4": 3, "43.11.1.1.5.7.4": 21,
             "43.11.1.1.6.7.4": b"Standard cartridge", "43.11.1.1.7.7.4": 7,
@@ -114,11 +121,21 @@ class MibTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((p.name, p.brand, p.model), ("Balie", "Brother", "Model X"))
                 self.assertEqual((p.state, p.status), ("Afdrukken", "Storing"))
                 self.assertEqual(p.counter, "10.402 afdrukken")
+                self.assertEqual(p.firmware, "1.0.2")
+                self.assertEqual(p.extra["Bedieningspaneel"], "Open cover")
+                self.assertEqual(p.properties(Language())["Papierladen"], "Cassette · A4 · 115 / 500 vellen")
                 self.assertEqual((p.serial, p.location), ("SN12345", "Etage 1"))
                 self.assertEqual(len(p.supplies), 1)
                 self.assertEqual((p.inks[0].color, p.inks[0].reading), ("Cyaan", "9%"))
                 self.assertIn((2, "Papier vastgelopen"), p.alerts)
                 self.assertIn((1, "Toner of inkt bijna op"), p.alerts)
+            data = {snmp.oid(base + "43.10.2.1.3.8.1"): 8, snmp.oid(base + "43.10.2.1.4.8.1"): 243}
+            p = await mib.probe("192.0.2.1", "public", 1)
+            self.assertEqual(p.counter, "243 vellen")
+            data = {snmp.oid(base + "25.3.2.1.2.8"): snmp.oid(base + "25.3.1.5")}
+            self.assertIsNotNone(await mib.probe("192.0.2.1", "public", 1))
+            data = {snmp.oid(base + "1.1.0"): b"Not a printer"}
+            self.assertIsNone(await mib.probe("192.0.2.1", "public", 1))
 
 
 class NetworkTests(unittest.IsolatedAsyncioTestCase):
@@ -233,6 +250,7 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         hints = {"192.168.3.2": bonjour.Hint("Office")}
         found, progress = [], []
         with patch.object(bonjour, "discover", AsyncMock(return_value=hints)), \
+                patch.object(multifunction, "discover", AsyncMock(return_value=set())), \
                 patch.object(mib, "probe", AsyncMock(return_value=None)), \
                 patch.object(ipp, "query", AsyncMock(return_value=({}, False))), \
                 patch.object(ipp, "web_protocols", AsyncMock(return_value=())):
@@ -242,7 +260,8 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(progress, [(0, 1), (1, 1)])
 
     async def test_web_only_on_printers(self):
-        with patch.object(mib, "probe", AsyncMock(return_value=None)), \
+        with patch.object(multifunction, "scanner", AsyncMock()), \
+                patch.object(mib, "probe", AsyncMock(return_value=None)), \
                 patch.object(ipp, "query", AsyncMock(return_value=({}, False))), \
                 patch.object(ipp, "web_protocols", AsyncMock(return_value=("http",))) as web:
             self.assertIsNone(await discovery.inspect("192.0.2.7", "public", 1, None))

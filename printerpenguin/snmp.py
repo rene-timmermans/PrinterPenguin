@@ -71,7 +71,10 @@ class Reader:
         return int.from_bytes(self.read(2)[1], "big", signed=True)
 
     def key(self):
-        raw = self.read(6)[1]
+        return self.decode_key(self.read(6)[1])
+
+    @staticmethod
+    def decode_key(raw):
         if not raw or raw[0] != 43 or raw[-1] & 128:
             raise ValueError("invalid OID")
         result = [1, 3]
@@ -106,6 +109,8 @@ def response(data, version, community, ident, count):
             val = int.from_bytes(raw, "big", signed=tag == 2)
         elif tag == 4:
             val = bytes(raw[:1024])
+        elif tag == 6:
+            val = Reader.decode_key(raw)
         else:
             val = None  # NULL, noSuchObject, endOfMibView, etc.
         result.append((key, val))
@@ -115,6 +120,7 @@ def response(data, version, community, ident, count):
 class Client:
     def __init__(self, address, community, version, port=161):
         self.version = version
+        self.responded = False
         self.community = community.encode()
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.setblocking(False)
@@ -151,9 +157,15 @@ class Client:
                         continue
             except OSError:
                 return {}
+            self.responded = True
             if not err:
                 return {k: (name, value) for k, (name, value) in zip(keys, values)
                         if value is not None and (name > k if next_entry else name == k)}
+            if err == 1 and len(keys) > 1:  # tooBig on older agents
+                middle = len(keys) // 2
+                results = await self.query(keys[:middle], next_entry, timeout)
+                results.update(await self.query(keys[middle:], next_entry, timeout))
+                return results
             if err != 2 or not 1 <= index <= len(keys):
                 return {}
             keys.pop(index - 1)

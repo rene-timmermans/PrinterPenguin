@@ -1,6 +1,7 @@
 """Printer-MIB (RFC 3805) and Host Resources MIB (RFC 2790)."""
 import asyncio
-from .model import Printer, Supply, clean, color_name
+from . import vendors
+from .model import Printer, Supply, Tray, clean, color_name
 from .snmp import Client, oid
 
 MIB = oid("1.3.6.1.2.1")
@@ -13,6 +14,10 @@ SUPPLIES = PRT + (11, 1, 1)
 COLORANTS = PRT + (12, 1, 1)
 ALERTS = PRT + (18, 1, 1)
 MARKER = PRT + (10, 2, 1)
+INPUT = PRT + (8, 2, 1)
+ENTITY = MIB + (47, 1, 1, 1, 1)
+DISPLAY = PRT + (16, 5, 1)
+PRINTER_TYPE = HR + (1, 5)
 
 ERRORS = [
     (1, "Papier bijna op"), (2, "Papier op"), (1, "Toner of inkt bijna op"),
@@ -61,16 +66,18 @@ def read_supplies(rows, colors):
 
 
 async def details(client, p, idx):
-    keys = [MIB + (1, n, 0) for n in (1, 5, 6)]
+    keys = [MIB + (1, n, 0) for n in (1, 5, 6, 2)]
     keys += [GENERAL + (n, idx) for n in (16, 17)]
     keys += [DEVICE + (n, idx) for n in (3, 5)]
     keys += [STATUS + (n, idx) for n in (1, 2)]
     data = await client.query(keys, next_entry=False)
-    sys, host, loc, name, serial, model, health, status, errors = [
+    sys, host, loc, object_id, name, serial, model, health, status, errors = [
         data.get(k, (None, None))[1] for k in keys]
     p.name = clean(name) or clean(host) or p.name
     p.location, p.serial = clean(loc), clean(serial)
-    p.model = clean(model) or clean(sys).split(",")[0]
+    p.model = clean(model)
+    if clean(host):
+        p.extra["Hostnaam"] = clean(host)
     p.state = {3: "Gereed", 4: "Afdrukken", 5: "Opwarmen"}.get(status, p.state)
     read_errors(p, errors)
     if health == 5:
@@ -93,6 +100,38 @@ async def details(client, p, idx):
             unit = "afdrukken" if row[3] == 7 else "vellen"
             p.counter = f"{row[4]:,} {unit}".replace(",", ".")
             break
+    for key, row in sorted((await client.columns(INPUT, (8, 9, 10, 12, 13), 16)).items()):
+        if len(key) != 2 or not any(k in row for k in (10, 12, 13)):
+            continue
+        p.trays.append(Tray(clean(row.get(13)), clean(row.get(12)),
+                            row.get(10) if isinstance(row.get(10), int) else None,
+                            row.get(9) if isinstance(row.get(9), int) else None, row.get(8) == 8))
+    # ENTITY-MIB: identify the chassis rather than a network card or accessory.
+    classes = await client.columns(ENTITY, (5,), 12)
+    for key, row in classes.items():
+        if row.get(5) == 3 and len(key) == 1:
+            ids = [ENTITY + (n,) + key for n in (9, 11, 12, 13)]
+            data = await client.query(ids, next_entry=False)
+            firmware, serial, brand, model = [clean(data.get(k, (None, None))[1]) for k in ids]
+            p.firmware = firmware
+            p.serial = p.serial or serial
+            p.model = p.model or model
+            p.brand = brand
+            break
+    vendor = vendors.vendor_for(object_id, " ".join((p.brand, p.model, clean(sys))))
+    fallback = clean(sys).split(",")[0]
+    if vendor:
+        p.brand = p.brand or vendor
+        try:
+            await vendors.extras(client, p, vendor, idx)
+        finally:
+            p.model = p.model or fallback
+    else:
+        p.model = p.model or fallback
+    lines = await client.columns(DISPLAY, (2,), 6)
+    panel = [clean(row.get(2)) for _, row in sorted(lines.items())]
+    if any(panel):
+        p.extra["Bedieningspaneel"] = "\n".join(filter(None, panel))
 
 
 async def probe(address, community, version, port=161):
@@ -104,8 +143,17 @@ async def probe(address, community, version, port=161):
         return None
     try:
         # Identify a printer from a printer-specific table, never from sysDescr.
-        roots = [STATUS + (1,), GENERAL + (16,), SUPPLIES + (6,)]
+        roots = [STATUS + (1,), GENERAL + (16,), SUPPLIES + (6,), GENERAL + (17,)]
         data = await client.query(roots)
+        # A partial Printer MIB may implement only counters or supply levels.
+        # Only send an extra request to an agent that has already responded.
+        if client.responded and not any(key[:len(root)] == root for root, (key, _) in data.items()):
+            data = await client.query([MARKER + (4,), SUPPLIES + (9,), INPUT + (10,), STATUS + (2,)])
+            if not any(key[:len(root)] == root for root, (key, _) in data.items()):
+                devices = await client.columns(DEVICE, (2,), 16)
+                root = DEVICE + (2,)
+                data = {root: (root + key, PRINTER_TYPE) for key, row in devices.items()
+                        if len(key) == 1 and row.get(2) == PRINTER_TYPE}
         for root, (key, value) in data.items():
             if key[:len(root)] != root or len(key) <= len(root):
                 continue
