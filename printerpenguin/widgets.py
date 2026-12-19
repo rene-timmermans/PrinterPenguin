@@ -1,0 +1,381 @@
+from html import escape
+from ipaddress import IPv4Address
+
+from PySide6.QtCore import Qt, QRectF, QSize, Signal
+from PySide6.QtGui import QIcon, QPainter, QColor, QPalette, QFont
+from PySide6.QtWidgets import (
+    QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGridLayout,
+    QHBoxLayout, QLabel, QLineEdit, QProgressBar, QPushButton, QScrollArea, QSizePolicy,
+    QSpinBox, QStyledItemDelegate, QStyle, QStyleOptionViewItem, QTreeWidget, QTreeWidgetItem,
+    QVBoxLayout, QWidget,
+)
+
+from .model import COLORS
+
+icon = QIcon.fromTheme
+LEVEL_ICONS = ["data-information", "data-warning", "data-error"]
+LEVEL_NAMES = ["Informatie", "Waarschuwing", "Storing"]
+
+
+def plain(value=""):
+    label = QLabel()
+    label.setTextFormat(Qt.TextFormat.PlainText)
+    label.setText(value)
+    label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    return label
+
+
+def status_icon(p):
+    if p.missing or p.state == "Offline":
+        return icon("network-disconnect")
+    if p.severity or p.state == "Onbekend":
+        return icon(LEVEL_ICONS[p.severity])
+    return icon("data-success")
+
+
+def summary(p):
+    if p.missing:
+        return "Geen reactie bij de laatste scan"
+    return " · ".join(msg for _, msg in p.alerts)
+
+
+def ink_text(p):
+    return "  ".join(f"{s.color or s.kind} {s.reading}" for s in p.inks)
+
+
+class Meter(QProgressBar):
+    """Accessible numeric value with a palette-aware ink bar."""
+    def __init__(self, supply):
+        super().__init__()
+        self.setRange(0, 100)
+        self.setValue(supply.percent or 0)
+        self.setAccessibleName(supply.color or supply.label)
+        self.setToolTip(f"<qt>{escape(supply.label)}  ·  {supply.reading}</qt>")
+        self.color = supply.color
+        self.setMinimumWidth(55)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+    def sizeHint(self):
+        return QSize(156, 16)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = QRectF(1, (self.height() - 9) / 2, self.width() - 2, 9)
+        painter.setPen(Qt.PenStyle.NoPen)
+        bg = self.palette().color(QPalette.ColorRole.Text)
+        bg.setAlpha(32)
+        painter.setBrush(bg)
+        painter.drawRoundedRect(r, 2, 2)
+        if self.value():
+            color = (QColor(COLORS[self.color][0]) if self.color in COLORS
+                     else self.palette().color(QPalette.ColorRole.Highlight))
+            if self.color == "Zwart" and self.palette().base().color().lightness() < 120:
+                color = QColor("#929aa4")
+            r.setWidth(max(2, r.width() * self.value() / 100))
+            painter.setBrush(color)
+            painter.drawRoundedRect(r, 2, 2)
+        painter.end()
+
+
+class InkDelegate(QStyledItemDelegate):
+    """Keep the text for accessibility, draw up to four readings in the list."""
+    def paint(self, painter, option, index):
+        readings = index.data(Qt.ItemDataRole.UserRole)
+        if not readings:
+            super().paint(painter, option, index)
+            return
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        opt.text = ""
+        opt.widget.style().drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, opt.widget)
+        painter.save()
+        painter.setClipRect(opt.rect)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        selected = opt.state & QStyle.StateFlag.State_Selected
+        text = opt.palette.highlightedText() if selected else opt.palette.text()
+        step = opt.fontMetrics.horizontalAdvance("100%") + 23
+        for i, (color, value) in enumerate(readings):
+            x = opt.rect.left() + 6 + step * i
+            painter.setBrush(QColor(COLORS[color][0]))
+            painter.setPen(opt.palette.base().color())
+            painter.drawEllipse(QRectF(x, opt.rect.center().y() - 5, 11, 11))
+            painter.setPen(text.color())
+            painter.drawText(x+14, opt.rect.top(), step-14, opt.rect.height(),
+                             Qt.AlignmentFlag.AlignVCenter, value)
+        painter.restore()
+
+
+class Row(QTreeWidgetItem):
+    def __init__(self, printer, cells, numeric=None):
+        super().__init__([value or "—" for value in cells])
+        self.ip = printer.ip
+        self.numeric = numeric or {}
+        self.setIcon(0, icon("printer"))
+        for col, value in enumerate(cells):
+            if value:
+                self.setToolTip(col, f"<qt>{escape(value)}</qt>")
+
+    def __lt__(self, other):
+        col = self.treeWidget().sortColumn()
+        if col in self.numeric and col in other.numeric:
+            return self.numeric[col] < other.numeric[col]
+        return self.text(col).casefold() < other.text(col).casefold()
+
+
+class Table(QTreeWidget):
+    openRequested = Signal(str)
+    selectionUpdated = Signal()
+
+    def __init__(self, columns, web_col=None):
+        super().__init__()
+        self.web_col = web_col
+        self.setHeaderLabels([name for name, _ in columns])
+        self.setRootIsDecorated(False)
+        self.setAlternatingRowColors(True)
+        self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.setMouseTracking(True)
+        self.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.header().setSectionsMovable(True)
+        for i, (_, size) in enumerate(columns):
+            self.setColumnWidth(i, size)
+        self.setSortingEnabled(True)
+        self.sortByColumn(0, Qt.SortOrder.AscendingOrder)
+        self.itemSelectionChanged.connect(self.selectionUpdated)
+        self.itemClicked.connect(self.clicked_cell)
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+
+    def clicked_cell(self, row, col):
+        if col in (0, self.web_col):
+            self.openRequested.emit(row.ip)
+
+    def mouseMoveEvent(self, event):
+        idx = self.indexAt(event.position().toPoint())
+        link = idx.column() in (0, self.web_col) and idx.siblingAtColumn(0).data(Qt.ItemDataRole.UserRole)
+        self.viewport().setCursor(Qt.CursorShape.PointingHandCursor if link else Qt.CursorShape.ArrowCursor)
+        super().mouseMoveEvent(event)
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.currentItem():
+            self.openRequested.emit(self.currentItem().ip)
+            return
+        super().keyPressEvent(event)
+
+    def add(self, p, row):
+        if p.url:
+            row.setData(0, Qt.ItemDataRole.UserRole, True)
+            row.setToolTip(0, f"Printerpagina openen  ·  {p.url}")
+            link = self.palette().brush(QPalette.ColorRole.Link)
+            for col in (0, self.web_col):
+                if col is not None:
+                    row.setForeground(col, link)
+        elif p.missing:
+            for i in range(row.columnCount()):
+                row.setForeground(i, self.palette().brush(QPalette.ColorGroup.Disabled,
+                                                          QPalette.ColorRole.Text))
+        self.addTopLevelItem(row)
+
+    @property
+    def selected_ip(self):
+        return self.currentItem().ip if self.currentItem() else ""
+
+
+def tables():
+    overview = Table([("Printer", 192), ("Status", 147), ("Merk", 89), ("Model", 149),
+                      ("IP-adres", 125), ("Toner / inkt", 242), ("Web", 76), ("Meldingen", 168)], 6)
+    overview.setItemDelegateForColumn(5, InkDelegate(overview))
+    return [
+        overview,
+        Table([("Printer", 218), ("IP-adres", 132), ("Type", 115), ("Kleur", 105),
+               ("Niveau", 196), ("Resterend", 122), ("Omschrijving", 245)]),
+        Table([("Printer", 225), ("IP-adres", 140), ("Ernst", 165), ("Melding", 430),
+               ("Laatst gezien", 132)]),
+    ]
+
+
+def add_rows(views, p):
+    addr = int(IPv4Address(p.ip))
+    time = p.seen.strftime("%H:%M:%S")
+    web = p.web[0].upper() if p.url else ""
+    minimum = min((s.percent for s in p.inks if s.percent is not None), default=-1)
+    row = Row(p, [p.name, p.status, p.brand, p.model, p.ip, ink_text(p), web,
+                  summary(p)], {4: addr, 5: minimum})
+    if not p.missing and 0 < len(p.inks) <= 4 and all(
+            s.color in COLORS and s.percent is not None for s in p.inks):
+        row.setData(5, Qt.ItemDataRole.UserRole, [(s.color, s.reading) for s in p.inks])
+    row.setIcon(1, status_icon(p))
+    row.setSizeHint(0, QSize(0, 30))
+    views[0].add(p, row)
+    for s in p.supplies:
+        level = s.percent if s.percent is not None else -1
+        entry = Row(p, [p.name, p.ip, s.kind, s.color, "", s.reading, s.label],
+                    {1: addr, 4: level, 5: level})
+        entry.setSizeHint(0, QSize(0, 28))
+        views[1].add(p, entry)
+        if level >= 0:
+            entry.setText(4, "")
+            views[1].setItemWidget(entry, 4, Meter(s))
+    for severity, msg in ([(1, summary(p))] if p.missing else p.alerts):
+        entry = Row(p, [p.name, p.ip, LEVEL_NAMES[severity], msg, time],
+                    {1: addr, 2: severity, 4: p.seen})
+        entry.setIcon(2, icon(LEVEL_ICONS[severity]))
+        entry.setSizeHint(0, QSize(0, 28))
+        views[2].add(p, entry)
+
+
+class Details(QScrollArea):
+    visit = Signal(str, str)
+
+    def __init__(self):
+        super().__init__()
+        self.setWidgetResizable(True)
+        self.setMinimumHeight(134)
+        self.last = object()
+        self.display(None)
+
+    def sizeHint(self):
+        return QSize(800, 182)
+
+    def display(self, p):
+        if self.last is p:
+            return
+        self.last = p
+        panel = QWidget()
+        layout = QHBoxLayout(panel)
+        layout.setContentsMargins(16, 8, 16, 10)
+        layout.setSpacing(22)
+        if not p:
+            msg = plain("Selecteer een printer om de details te bekijken.")
+            msg.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            layout.addWidget(msg)
+            self.setWidget(panel)
+            return
+        identity = QGridLayout()
+        identity.setVerticalSpacing(5)
+        identity.setHorizontalSpacing(12)
+        identity.setAlignment(Qt.AlignmentFlag.AlignVCenter)
+        logo = QLabel()
+        logo.setPixmap(icon("printer").pixmap(56, 56))
+        identity.addWidget(logo, 0, 0, 3, 1)
+        title = plain(p.name)
+        font = QFont(title.font())
+        font.setBold(True)
+        font.setPointSizeF(max(11., font.pointSizeF() + 2))
+        title.setFont(font)
+        identity.addWidget(title, 0, 1)
+        identity.addWidget(plain(" ".join(filter(None, (p.brand, p.model))) or p.ip), 1, 1)
+        status = QHBoxLayout()
+        status.setSpacing(6)
+        symbol = QLabel()
+        symbol.setPixmap(status_icon(p).pixmap(16, 16))
+        status.addWidget(symbol)
+        state = p.status
+        if p.severity and not p.missing and p.state not in ("Onbekend", p.status):
+            state += "  ·  " + p.state
+        status.addWidget(plain(state))
+        status.addStretch()
+        identity.addLayout(status, 2, 1)
+        actions = QHBoxLayout()
+        actions.setSpacing(6)
+        if p.url:
+            for protocol in p.web:
+                btn = QPushButton(icon("external-link"), protocol.upper())
+                btn.clicked.connect(lambda _, s=protocol: self.visit.emit(p.ip, s))
+                actions.addWidget(btn)
+        else:
+            actions.addWidget(plain("Geen verbinding" if p.missing else "Geen webpagina gevonden"))
+        actions.addStretch()
+        identity.addLayout(actions, 3, 0, 1, 2)
+        identity.setColumnStretch(1, 1)
+        layout.addLayout(identity, 3)
+        info = QFormLayout()
+        info.setFormAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
+        info.setHorizontalSpacing(14)
+        info.setVerticalSpacing(4)
+        for key, value in (("IP-adres", p.ip), ("Locatie", p.location), ("Serienummer", p.serial),
+                           ("Teller", p.counter), ("Bron", " · ".join(p.sources)),
+                           ("Laatst gezien", p.seen.strftime("%H:%M:%S"))):
+            info.addRow(key, plain(value or "—"))
+        layout.addLayout(info, 3)
+        levels = QGridLayout()
+        levels.setHorizontalSpacing(10)
+        levels.setVerticalSpacing(6)
+        levels.setColumnStretch(1, 1)
+        levels.setAlignment(Qt.AlignmentFlag.AlignVCenter)
+        supplies = p.inks or p.supplies
+        heading = plain(("Toner en inkt" if p.inks else "Verbruiksartikelen")
+                        + ("  ·  Laatste meting" if p.missing else ""))
+        header_font = QFont(heading.font())
+        header_font.setBold(True)
+        heading.setFont(header_font)
+        levels.addWidget(heading, 0, 0, 1, 3)
+        if not supplies:
+            levels.addWidget(plain("Geen niveaus gemeld"), 1, 0, 1, 3)
+        for i, s in enumerate(supplies, 1):
+            levels.addWidget(plain(s.color or s.label), i, 0)
+            if s.percent is not None:
+                levels.addWidget(Meter(s), i, 1)
+            levels.addWidget(plain(s.reading), i, 2, Qt.AlignmentFlag.AlignRight)
+        if p.alerts and not p.missing:
+            message = plain(p.alerts[0][1])
+            message.setWordWrap(True)
+            levels.addWidget(message, len(supplies)+2, 0, 1, 3)
+        layout.addLayout(levels, 4)
+        self.setWidget(panel)
+
+
+class Settings(QDialog):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setWindowTitle("PrinterPenguin instellen")
+        self.setMinimumWidth(440)
+        layout = QVBoxLayout(self)
+        form = QFormLayout()
+        layout.addLayout(form)
+        net = parent.network.currentData()
+        self.scope = QLineEdit(parent.custom)
+        self.scope.setPlaceholderText(str(net.scope()) if net else "Actief lokaal netwerk")
+        form.addRow("IPv4-adres of subnet", self.scope)
+        self.version = QComboBox()
+        self.version.addItems(["SNMPv1", "SNMPv2c", "Uit"])
+        self.version.setCurrentIndex(parent.version)
+        form.addRow("SNMP", self.version)
+        self.community = QLineEdit(parent.community)
+        self.community.setEchoMode(QLineEdit.EchoMode.Password)
+        self.community.setMaxLength(64)
+        self.community.setEnabled(parent.version != 2)
+        self.version.currentIndexChanged.connect(lambda i: self.community.setEnabled(i != 2))
+        form.addRow("Leescommunity", self.community)
+        self.interval = QSpinBox()
+        self.interval.setRange(1, 60)
+        self.interval.setSuffix(" min")
+        self.interval.setValue(parent.minutes)
+        form.addRow("Automatische scan elke", self.interval)
+        note = plain("Laat het bereik leeg voor het gekozen netwerk. De community blijft "
+                     "alleen in het geheugen. SNMPv1 en v2c versturen die als leesbare tekst. "
+                     "Gebruik alleen een leescommunity op een vertrouwd netwerk.")
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        self.error = plain()
+        self.error.setWordWrap(True)
+        layout.addWidget(self.error)
+        buttons = QDialogButtonBox()
+        buttons.addButton("Annuleren", QDialogButtonBox.ButtonRole.RejectRole)
+        buttons.addButton("Toepassen en scannen", QDialogButtonBox.ButtonRole.AcceptRole)
+        buttons.accepted.connect(self.validate)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    def validate(self):
+        try:
+            net = self.parent().network.currentData()
+            if net:
+                net.scope(self.scope.text().strip())
+            if self.version.currentIndex() != 2 and not self.community.text():
+                raise ValueError("Vul de leescommunity in of zet SNMP uit.")
+        except ValueError as exc:
+            self.error.setText(str(exc))
+            return
+        self.accept()

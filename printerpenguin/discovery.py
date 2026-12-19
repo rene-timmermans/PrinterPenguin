@@ -1,0 +1,99 @@
+import asyncio
+from dataclasses import dataclass
+from ipaddress import IPv4Network, IPv4Interface, IPv4Address
+import json
+import subprocess
+
+from . import bonjour, ipp, mib
+from .model import Printer
+
+LOCAL = tuple(map(IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16")))
+
+
+@dataclass(frozen=True)
+class Network:
+    device: str
+    local: str
+    lan: IPv4Network
+
+    def scope(self, custom=""):
+        if not custom:
+            if self.lan.prefixlen < 20:
+                return IPv4Network(f"{self.local}/24", strict=False)
+            return self.lan
+        try:
+            net = IPv4Network(custom.strip(), strict=False)
+        except ValueError:
+            raise ValueError("Vul een IPv4-adres of subnet in, bijvoorbeeld 192.168.1.0/24.") from None
+        if not net.subnet_of(self.lan) or net.prefixlen < 20:
+            raise ValueError(f"Kies maximaal 4096 adressen binnen {self.lan}.")
+        if net.prefixlen == 32 and net.network_address == IPv4Address(self.local):
+            raise ValueError("Kies het IP-adres van de printer.")
+        return net
+
+
+def interfaces():
+    def ip(*args):
+        return json.loads(subprocess.check_output(["ip", "-j", "-4", *args],
+                                                  stderr=subprocess.DEVNULL, timeout=2))
+    try:
+        routes = ip("route", "show", "default")
+        default = routes[0].get("dev") if routes else None
+        devices = ip("address", "show", "up")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return []
+    found = []
+    for dev in devices:
+        if "LOWER_UP" not in dev["flags"] or "LOOPBACK" in dev["flags"]:
+            continue
+        for info in dev.get("addr_info", []):
+            iface = IPv4Interface(f"{info['local']}/{info['prefixlen']}")
+            if iface.network.prefixlen < 32 and any(iface.network.subnet_of(n) for n in LOCAL):
+                found.append(Network(dev["ifname"], str(iface.ip), iface.network))
+    return sorted(found, key=lambda n: n.device != default)
+
+
+async def inspect(ip, community, version, hint):
+    secure = hint and hint.secure
+    snmp, (attrs, secure) = await asyncio.gather(
+        mib.probe(ip, community, version),
+        ipp.query(ip, hint.resource if hint else "ipp/print", bool(secure)))
+    if not snmp and not hint and not attrs:
+        return None
+    p = snmp or Printer(ip)
+    if hint:
+        p.sources.append("Bonjour")
+        p.name = p.name or hint.name
+        p.location = p.location or hint.location
+    if attrs:
+        ipp.merge(p, attrs, secure)
+    if hint:
+        p.model = p.model or hint.model
+    p.identify()
+    p.web = await ipp.web_protocols(ip)
+    return p
+
+
+async def scan(network, scope, community, version, on_printer, on_progress, previous=()):
+    if scope != network.scope(str(scope)):
+        raise ValueError("Ongeldig netwerk")
+    addresses = {str(ip) for ip in scope.hosts() if str(ip) != network.local}
+    on_progress(0, len(addresses))
+    hints = await bonjour.discover(network.local, scope) if scope.num_addresses > 1 else {}
+    ordered = sorted(addresses, key=lambda ip: (ip not in hints and ip not in previous,
+                                               IPv4Address(ip)))
+    pending = iter(ordered)
+    done = 0
+
+    async def worker():
+        nonlocal done
+        for addr in pending:
+            printer = await inspect(addr, community, version, hints.get(addr))
+            if printer:
+                on_printer(printer)
+            done += 1
+            on_progress(done, len(ordered))
+
+    async with asyncio.TaskGroup() as group:
+        for _ in range(min(len(ordered), 32)):
+            group.create_task(worker())

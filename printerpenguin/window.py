@@ -1,0 +1,461 @@
+import asyncio
+import csv
+from dataclasses import replace
+from datetime import datetime
+import traceback
+
+from PySide6.QtCore import Qt, QThread, QTimer, QSize, QUrl, Signal, QProcess
+from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
+from PySide6.QtWidgets import (
+    QApplication, QComboBox, QDockWidget, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
+    QMainWindow, QMenu, QMessageBox, QProgressBar, QStackedWidget, QTabWidget, QToolBar,
+    QVBoxLayout, QWidget,
+)
+
+from . import discovery
+from .about import AboutDialog
+from .widgets import Details, Settings, add_rows, icon, ink_text, plain, summary, tables
+
+
+class ScanThread(QThread):
+    found = Signal(object)
+    progress = Signal(int, int)
+
+    def __init__(self, *args, previous):
+        super().__init__()
+        self.args = args
+        self.previous = previous
+        self.error = ""
+        self.cancelled = False
+
+    def stop(self):
+        self.cancelled = True
+        self.requestInterruption()
+
+    async def work(self):
+        if self.cancelled:
+            return
+        job = asyncio.create_task(discovery.scan(
+            *self.args, self.found.emit, self.progress.emit, self.previous))
+        # Check Qt's interruption flag in the worker's own event loop.
+        while not job.done():
+            if self.isInterruptionRequested():
+                job.cancel()
+                break
+            await asyncio.wait({job}, timeout=0.08)
+        await job
+
+    def run(self):
+        try:
+            asyncio.run(self.work())
+        except asyncio.CancelledError:
+            pass
+        except Exception as exc:
+            traceback.print_exc()
+            self.error = str(exc)
+
+
+def export_csv(path, printers):
+    with open(path, "w", newline="", encoding="utf-8-sig") as file:
+        writer = csv.writer(file, delimiter=";")
+        writer.writerow(["Printer", "Status", "Merk", "Model", "IP-adres", "Locatie", "Serienummer",
+                         "Teller", "Toner / inkt", "Meldingen", "Webpagina", "Bron", "Laatst gezien"])
+        for p in printers:
+            fields = (p.name, p.status, p.brand, p.model, p.ip, p.location, p.serial, p.counter,
+                      ink_text(p), summary(p), p.url, ", ".join(p.sources), p.seen.isoformat(timespec="seconds"))
+            writer.writerow("'" + f if f.lstrip().startswith(("=", "+", "-", "@")) else f for f in fields)
+
+
+class Window(QMainWindow):
+    def __init__(self, demo=None):
+        super().__init__()
+        self.demo = demo is not None
+        self.setWindowTitle("PrinterPenguin" + (" — Voorbeeldgegevens" if self.demo else ""))
+        self.resize(1240, 715)
+        self.setMinimumSize(720, 480)
+        self.printers = {}
+        self.worker = None
+        self.custom = ""
+        self.minutes, self.version, self.community = 2, 1, "public"
+        self.timer = QTimer(self)
+        self.timer.setSingleShot(True)
+        self.timer.timeout.connect(self.start)
+        self.redraw = QTimer(self)
+        self.redraw.setSingleShot(True)
+        self.redraw.timeout.connect(self.render)
+        self.network = QComboBox()
+        self.network.setToolTip("Actieve netwerkverbinding")
+        self.network.setMinimumContentsLength(18)
+        self.network.setAccessibleName("Netwerk")
+        self.build_views()
+        self.build_actions()
+        self.progress = QProgressBar()
+        self.progress.setFixedWidth(145)
+        self.progress.hide()
+        self.statusBar().addPermanentWidget(self.progress)
+        self.count = plain()
+        self.statusBar().addPermanentWidget(self.count)
+        self.statusBar().setSizeGripEnabled(False)
+        if self.demo:
+            self.network.addItem("Voorbeeldnetwerk")
+            self.printers = {p.ip: p for p in demo}
+            self.busy(False)
+            self.statusBar().showMessage("Voorbeeldgegevens · Netwerk en weblinks zijn uitgeschakeld")
+            self.render()
+        else:
+            self.reload_networks()
+            self.network.currentIndexChanged.connect(self.network_changed)
+            self.busy(False)
+            QTimer.singleShot(0, self.start)
+
+    def build_views(self):
+        self.views = tables()
+        self.tabs = QTabWidget()
+        self.tabs.setDocumentMode(True)
+        self.tabs.setIconSize(QSize(16, 16))
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Filter op printer, merk, model, locatie, IP-adres of melding…")
+        self.search.setClearButtonEnabled(True)
+        self.filter = QComboBox()
+        self.filter.addItems(["Alle printers", "Met melding", "Met storing", "Geen reactie"])
+        self.filter.setAccessibleName("Statusfilter")
+        self.stacks, self.messages = [], []
+        self.tabspec = [("printer", "Printers"), ("color-management", "Verbruiksartikelen"),
+                        ("dialog-warning", "Meldingen")]
+        for view, (symbol, text) in zip(self.views, self.tabspec):
+            page = QWidget()
+            layout = QVBoxLayout(page)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.setSpacing(0)
+            stack = QStackedWidget()
+            stack.addWidget(view)
+            msg = plain()
+            msg.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            msg.setWordWrap(True)
+            msg.setMargin(18)
+            stack.addWidget(msg)
+            self.stacks.append(stack)
+            self.messages.append(msg)
+            layout.addWidget(stack)
+            self.tabs.addTab(page, icon(symbol), text)
+            view.selectionUpdated.connect(self.selection)
+            view.openRequested.connect(self.open_page)
+            view.customContextMenuRequested.connect(lambda pt, v=view: self.context(v, pt))
+        self.filterbar = QWidget()
+        filters = QHBoxLayout(self.filterbar)
+        filters.setContentsMargins(6, 5, 6, 5)
+        filters.addWidget(self.search, 1)
+        filters.addWidget(self.filter)
+        self.tabs.widget(0).layout().insertWidget(0, self.filterbar)
+        self.tabs.currentChanged.connect(self.switch_tab)
+        self.search.textChanged.connect(self.render)
+        self.filter.currentIndexChanged.connect(self.render)
+        self.setCentralWidget(self.tabs)
+        self.details = Details()
+        self.details.visit.connect(self.open_page)
+        self.dock = QDockWidget("Printerdetails", self)
+        self.dock.setObjectName("details")
+        self.dock.setAllowedAreas(Qt.DockWidgetArea.BottomDockWidgetArea | Qt.DockWidgetArea.TopDockWidgetArea)
+        self.dock.setWidget(self.details)
+        self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, self.dock)
+
+    def build_actions(self):
+        def action(symbol, label, slot, shortcut="", toggle=False):
+            a = QAction(icon(symbol), label, self)
+            a.setCheckable(toggle)
+            if shortcut:
+                a.setShortcut(QKeySequence(shortcut))
+            a.triggered.connect(slot)
+            return a
+
+        self.refresh = action("view-refresh", "Nu scannen", self.start, "F5")
+        self.cancel = action("media-playback-stop", "Stoppen", self.stop, "Esc")
+        self.auto = action("chronometer", "Automatisch scannen", self.schedule, "Ctrl+R", True)
+        self.visit = action("internet-web-browser", "Printerpagina openen", self.open_current, "Ctrl+O")
+        self.export = action("document-export", "Exporteren…", self.save, "Ctrl+Shift+S")
+        self.configure = action("configure", "Instellingen…", self.settings, "Ctrl+,")
+        self.read_networks = action("network-connect", "Netwerken vernieuwen", self.reload_and_scan)
+        panel = self.dock.toggleViewAction()
+        panel.setIcon(icon("view-split-top-bottom"))
+        panel.setShortcut(QKeySequence("F8"))
+        file = self.menuBar().addMenu("&Bestand")
+        file.addActions([self.visit, self.export])
+        file.addSeparator()
+        file.addAction(action("application-exit", "Afsluiten", self.close, "Ctrl+Q"))
+        view = self.menuBar().addMenu("Beel&d")
+        view.addAction(action("edit-find", "Filteren", self.search.setFocus, "Ctrl+F"))
+        view.addAction(panel)
+        view.addSeparator()
+        for i, (symbol, text) in enumerate(self.tabspec):
+            view.addAction(action(symbol, text, lambda _, n=i: self.tabs.setCurrentIndex(n), f"Ctrl+{i+1}"))
+        net = self.menuBar().addMenu("&Netwerk")
+        net.addActions([self.refresh, self.cancel, self.auto, self.read_networks])
+        config = self.menuBar().addMenu("&Instellingen")
+        config.addAction(self.configure)
+        help_menu = self.menuBar().addMenu("&Help")
+        help_menu.addAction(action("help-contents", "PrinterPenguin gebruiken", self.help, "F1"))
+        help_menu.addAction(action("help-about", "Over PrinterPenguin", self.about))
+        toolbar = QToolBar("Hoofdwerkbalk", self)
+        toolbar.setObjectName("mainToolBar")
+        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        toolbar.setIconSize(QSize(18, 18))
+        self.addToolBar(toolbar)
+        toolbar.addActions([self.refresh, self.cancel, self.auto])
+        toolbar.addSeparator()
+        toolbar.addWidget(self.network)
+        toolbar.addSeparator()
+        toolbar.addActions([self.visit, panel, self.export])
+        toolbar.addSeparator()
+        toolbar.addAction(self.configure)
+        config.addAction(toolbar.toggleViewAction())
+
+    def reload_networks(self):
+        previous = self.network.currentData()
+        self.network.blockSignals(True)
+        self.network.clear()
+        for net in discovery.interfaces():
+            self.network.addItem(f"{net.device}  ({net.scope()})", net)
+            if net == previous:
+                self.network.setCurrentIndex(self.network.count() - 1)
+        if not self.network.count():
+            self.network.addItem("Geen netwerk")
+        self.network.blockSignals(False)
+        if previous != self.network.currentData():
+            self.printers.clear()
+            self.custom = ""
+
+    def reload_and_scan(self):
+        self.reload_networks()
+        self.start()
+
+    def network_changed(self):
+        self.printers.clear()
+        self.custom = ""
+        self.start()
+
+    def settings(self):
+        dialog = Settings(self)
+        if dialog.exec():
+            new = dialog.scope.text().strip()
+            if self.custom != new:
+                self.printers.clear()
+            self.custom = new
+            self.community = dialog.community.text()
+            self.version = dialog.version.currentIndex()
+            self.minutes = dialog.interval.value()
+            self.start()
+
+    def busy(self, active):
+        for a in (self.refresh, self.configure, self.network, self.read_networks):
+            a.setEnabled(not active and not self.demo)
+        self.auto.setEnabled(not self.demo)
+        self.cancel.setEnabled(active)
+        self.auto.setToolTip(f"Elke {self.minutes} min opnieuw scannen")
+        self.selection()
+
+    def start(self):
+        if self.demo or self.worker:
+            return
+        self.timer.stop()
+        self.reload_networks()
+        net = self.network.currentData()
+        if not net:
+            self.statusBar().showMessage("Geen actieve lokale IPv4-verbinding")
+            self.render()
+            self.schedule()
+            return
+        self.scope = net.scope(self.custom)
+        self.scanned = set()
+        self.worker = ScanThread(net, self.scope, self.community if self.version != 2 else "",
+                                 self.version, previous=set(self.printers))
+        self.worker.progress.connect(self.tick)
+        self.worker.found.connect(self.received)
+        self.worker.finished.connect(self.finished)
+        self.busy(True)
+        self.render()
+        self.worker.start()
+
+    def tick(self, n, total):
+        self.progress.setRange(0, total)
+        self.progress.setValue(n)
+        self.progress.show()
+        self.statusBar().showMessage(f"Printers zoeken op {self.scope}  ·  {n} van {total} adressen")
+
+    def received(self, p):
+        self.scanned.add(p.ip)
+        self.printers[p.ip] = p
+        if not self.redraw.isActive():
+            self.redraw.start(120)
+
+    def stop(self):
+        if self.worker:
+            self.worker.stop()
+            self.cancel.setEnabled(False)
+
+    def finished(self):
+        thread = self.worker
+        self.worker = None
+        self.redraw.stop()
+        self.progress.hide()
+        if thread.error:
+            status = f"Scannen mislukt  ·  {thread.error}"
+        elif thread.cancelled:
+            status = "Scan gestopt"
+        else:
+            for ip in self.printers.keys() - self.scanned:
+                self.printers[ip] = replace(self.printers[ip], missing=True)
+            now = datetime.now().strftime("%H:%M:%S")
+            status = f"{self.scope}  ·  Laatste scan om {now}"
+        thread.deleteLater()
+        self.statusBar().showMessage(status)
+        self.busy(False)
+        self.render()
+        self.schedule()
+
+    def schedule(self):
+        self.timer.stop()
+        if self.auto.isChecked() and not self.worker:
+            self.timer.start(self.minutes * 60_000)
+
+    def closeEvent(self, event):
+        self.timer.stop()
+        if self.worker:
+            self.stop()
+            self.worker.wait()
+        event.accept()
+
+    def switch_tab(self, index):
+        self.tabs.widget(index).layout().insertWidget(0, self.filterbar)
+        self.filterbar.show()
+        self.selection()
+
+    @property
+    def current(self):
+        return self.printers.get(self.views[self.tabs.currentIndex()].selected_ip)
+
+    def selection(self):
+        p = self.current
+        self.visit.setEnabled(bool(p and p.url and not self.demo))
+        self.export.setEnabled(bool(self.printers))
+        self.details.display(p)
+
+    def matches(self, p):
+        query = self.search.text().casefold().split()
+        text = " ".join((p.name, p.brand, p.model, p.ip, p.location, p.serial, p.status,
+                         summary(p), ink_text(p), *(s.label for s in p.supplies))).casefold()
+        state = (True, bool(p.alerts or p.missing), p.severity >= 2 and not p.missing, p.missing)
+        return state[self.filter.currentIndex()] and all(word in text for word in query)
+
+    def render(self):
+        selected, scroll = [], []
+        for view in self.views:
+            selected.append(view.selected_ip)
+            scroll.append((view.verticalScrollBar().value(), view.horizontalScrollBar().value()))
+            view.blockSignals(True)
+            view.setUpdatesEnabled(False)
+            view.setSortingEnabled(False)
+            view.clear()
+        visible = [p for p in self.printers.values() if self.matches(p)]
+        for p in visible:
+            add_rows(self.views, p)
+        for i, view in enumerate(self.views):
+            view.setSortingEnabled(True)
+            n = view.topLevelItemCount()
+            if n:
+                row = next((view.topLevelItem(j) for j in range(n)
+                            if view.topLevelItem(j).ip == selected[i]), view.topLevelItem(0))
+                view.setCurrentItem(row)
+                view.verticalScrollBar().setValue(scroll[i][0])
+                view.horizontalScrollBar().setValue(scroll[i][1])
+            view.blockSignals(False)
+            view.setUpdatesEnabled(True)
+            self.stacks[i].setCurrentIndex(0 if n else 1)
+            self.tabs.setTabText(i, f"{self.tabspec[i][1]} ({n})")
+            if not self.printers:
+                if self.worker:
+                    message = "Printers zoeken…"
+                elif not self.network.currentData() and not self.demo:
+                    message = "Verbind met je lokale netwerk en druk op F5 om te scannen."
+                else:
+                    message = ("Geen printers gevonden.\nControleer het gekozen netwerk en de "
+                               "SNMP-instellingen of vul het IP-adres van de printer in.")
+            elif not visible:
+                message = "Geen printers die aan het filter voldoen."
+            else:
+                message = ("", "Deze printers melden geen verbruiksniveaus.", "Geen meldingen.")[i]
+            self.messages[i].setText(message)
+        n = len(visible)
+        label = "1 printer" if n == 1 else f"{n} printers"
+        if n != len(self.printers):
+            label = f"{n} van {len(self.printers)} printers"
+        problems = sum(bool(p.severity or p.missing) for p in visible)
+        self.count.setText(f"{label}  ·  {problems} met aandachtspunt" if problems else label)
+        self.selection()
+
+    def open_current(self):
+        if self.current:
+            self.open_page(self.current.ip)
+
+    def open_page(self, address, protocol=None):
+        p = self.printers.get(address)
+        if self.demo:
+            self.statusBar().showMessage("Voorbeeldgegevens · Weblinks zijn uitgeschakeld")
+            return
+        if not p or not p.url:
+            self.statusBar().showMessage("Geen bereikbare printerpagina op poort 443 of 80.")
+            return
+        url = f"{protocol}://{p.ip}/" if protocol in p.web else p.url
+        launched = QDesktopServices.openUrl(QUrl(url))
+        if not launched:
+            launched, _ = QProcess.startDetached("xdg-open", [url])
+        if not launched:
+            self.statusBar().showMessage("Kon de standaardbrowser niet openen.")
+        else:
+            self.statusBar().showMessage(f"Geopend in de standaardbrowser  ·  {url}")
+
+    def context(self, view, point):
+        row = view.itemAt(point)
+        if not row:
+            return
+        view.setCurrentItem(row)
+        p = self.printers[row.ip]
+        menu = QMenu(self)
+        if p.url and not self.demo:
+            for protocol in p.web:
+                a = menu.addAction(icon("external-link"), f"Openen via {protocol.upper()}")
+                a.triggered.connect(lambda _, s=protocol: self.open_page(p.ip, s))
+            menu.addSeparator()
+        menu.addAction(icon("edit-copy"), "IP-adres kopiëren",
+                       lambda: QApplication.clipboard().setText(p.ip))
+        menu.addAction(icon("document-properties"), "Details tonen", self.dock.show)
+        menu.exec(view.viewport().mapToGlobal(point))
+        menu.deleteLater()
+
+    def save(self):
+        path, _ = QFileDialog.getSaveFileName(self, "Printeroverzicht exporteren",
+                                              "printers.csv", "CSV-bestand (*.csv)")
+        if path:
+            try:
+                export_csv(path, [p for p in self.printers.values() if self.matches(p)])
+                self.statusBar().showMessage(f"Overzicht opgeslagen in {path}")
+            except OSError as exc:
+                QMessageBox.warning(self, "Exporteren mislukt", str(exc))
+
+    def help(self):
+        QMessageBox.information(self, "PrinterPenguin gebruiken",
+            "Kies je lokale netwerk. Met F5 zoek je opnieuw naar printers via Bonjour, SNMP en IPP. "
+            "In Instellingen kun je het bereik beperken tot een subnet of één adres.\n\n"
+            "Klik op een printernaam of op de webkolom om de printerpagina in de standaardbrowser "
+            "te openen. Met de rechtermuisknop kun je zelf HTTPS of HTTP kiezen. "
+            "Klik op een andere kolom om de details te bekijken.\n\n"
+            "Gebruik Ctrl+F om te filteren, F8 voor de details en Esc om te stoppen. "
+            "Automatisch scannen werkt zolang dit venster open is.\n\n"
+            "Onbekend betekent dat de printer geen bruikbare meting doorgeeft. "
+            "Bij een afvalbak zie je hoeveel ruimte nog vrij is.\n\n"
+            "Voor SNMP gebruikt PrinterPenguin de Printer-MIB (RFC 3805) en de "
+            "Host Resources MIB (RFC 2790).")
+
+    def about(self):
+        dialog = AboutDialog(self)
+        dialog.exec()
+        dialog.deleteLater()

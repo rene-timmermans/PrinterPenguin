@@ -1,0 +1,74 @@
+# PrinterPenguin
+
+[Nederlands](README.md) · **English**
+
+<img src="icons/256-apps-com.infodatek.printerpenguin.png" width="64" alt="PrinterPenguin icon">
+
+Which printer still has enough toner? Where is the paper jam? PrinterPenguin shows printers on your local
+network side by side. Click a printer name to open its management page in your browser.
+
+![PrinterPenguin showing the status and ink levels of seven fictional network printers](docs/overzicht.png)
+
+[Supplies](docs/verbruiksartikelen.png) · [Alerts](docs/meldingen.png) · [About PrinterPenguin](docs/over-printerpenguin.png)
+
+## What it does
+
+**Find printers**
+- Discover printers over Wi-Fi or Ethernet using Bonjour, SNMP and IPP. You don’t need to install them on your computer first.
+- Choose a network, a smaller subnet or one IP address. Refresh automatically or press **F5** for a new scan.
+- Check the make, model, IP address, location, serial number and print count when the printer reports them.
+
+**Ink, toner and alerts**
+- See the remaining supply of each colour. Click **Toner / inkt** to sort printers by their lowest known percentage.
+- Check other supplies, including drum life and free space in a waste container.
+- Filter by warnings, errors or printers that stopped responding. See when each printer last responded.
+
+**Manage printers**
+- Click the printer name or the **Web** column to open the management page. PrinterPenguin checks
+  HTTPS on port 443 and HTTP on port 80 for recognised printers. It prefers HTTPS when both work.
+- Click another column to see details. Press **F8** to show or hide the details panel.
+- Search by name, brand, location or IP address and export the filtered list to CSV.
+
+The [Dutch user guide](docs/handleiding.md) covers keyboard shortcuts, SNMP settings and data from the
+[Printer MIB (RFC 3805)](https://www.rfc-editor.org/rfc/rfc3805.html).
+
+## Installation
+
+PrinterPenguin runs on Linux with KDE Plasma. The interface is currently in Dutch.
+You need Python 3.11 or later, PySide6 and the `ip` command from iproute2.
+
+1. [Download the ZIP file](https://github.com/rene-timmermans/PrinterPenguin/archive/refs/heads/main.zip)
+   and extract it to a folder you want to keep.
+2. Open a terminal in the extracted folder containing `install.py`.
+3. Run `python3 install.py`, then open **PrinterPenguin** from the applications menu.
+
+The launcher points to the extracted folder and uses the Python environment that created it.
+Creating the launcher requires no administrator privileges.
+
+| Task | Command in the application folder |
+| --- | --- |
+| Try fictional printers without network traffic | `sh printerpenguin.sh --demo` |
+| Run without creating a menu entry | `sh printerpenguin.sh` |
+| Remove the menu entry | `python3 install.py --remove` |
+
+**Missing PySide6?** If you have Python’s `venv` and `pip` modules, you can install PySide6 in the application folder.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install "PySide6>=6.6,<7"
+python3 install.py
+```
+
+PrinterPenguin scans the local IPv4 network at startup. Use it on a trusted network you are authorised to manage.
+Printers that don’t respond to Bonjour, SNMP or IPP may be missing. Check the network range, SNMP version and
+read community in **Instellingen**.
+
+## What’s new
+
+**0.1.0** The first version brings printers, supplies and alerts together in one window.
+Open a printer’s management page from the list or save the overview as CSV.
+
+## License
+
+PrinterPenguin is free software under the [GNU General Public License v3.0 or later](LICENSE).

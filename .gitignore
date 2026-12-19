@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+.coverage
+.pytest_cache/
+.DS_Store
+*.csv
+
+# Local launcher with machine-specific paths. install.py builds the menu entry.
+/PrinterPenguin.desktop
