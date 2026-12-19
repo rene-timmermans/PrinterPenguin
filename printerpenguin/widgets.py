@@ -60,24 +60,14 @@ def status_icon(p):
     return icon("data-success")
 
 
-def summary(p):
-    if p.missing:
-        return "Geen reactie bij de laatste scan"
-    return " · ".join(msg for _, msg in p.alerts)
-
-
-def ink_text(p):
-    return "  ".join(f"{s.color or s.kind} {s.reading}" for s in p.inks)
-
-
 class Meter(QProgressBar):
     """Accessible numeric value with a palette-aware ink bar."""
-    def __init__(self, supply):
+    def __init__(self, supply, t):
         super().__init__()
         self.setRange(0, 100)
         self.setValue(supply.percent or 0)
-        self.setAccessibleName(supply.color or supply.label)
-        self.setToolTip(f"<qt>{escape(supply.label)}  ·  {supply.reading}</qt>")
+        self.setAccessibleName(t(supply.color) or t.label(supply))
+        self.setToolTip(f"<qt>{escape(t.label(supply))}  ·  {supply.format_reading(t)}</qt>")
         self.color = supply.color
         self.setMinimumWidth(55)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
@@ -167,16 +157,15 @@ class Table(QTreeWidget):
     openRequested = Signal(str)
     selectionUpdated = Signal()
 
-    def __init__(self, columns, web_col=None):
+    def __init__(self, columns):
         super().__init__()
-        self.web_col = web_col
-        self.setHeaderLabels([name for name, _ in columns])
+        self.headers = [name for name, _ in columns]
+        self.setHeaderLabels(self.headers)
         self.setRootIsDecorated(False)
         self.setAlternatingRowColors(True)
         self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.setMouseTracking(True)
         self.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.header().setSectionsMovable(True)
         for i, (_, size) in enumerate(columns):
@@ -184,18 +173,7 @@ class Table(QTreeWidget):
         self.setSortingEnabled(True)
         self.sortByColumn(0, Qt.SortOrder.AscendingOrder)
         self.itemSelectionChanged.connect(self.selectionUpdated)
-        self.itemClicked.connect(self.clicked_cell)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-
-    def clicked_cell(self, row, col):
-        if col in (0, self.web_col):
-            self.openRequested.emit(row.ip)
-
-    def mouseMoveEvent(self, event):
-        idx = self.indexAt(event.position().toPoint())
-        link = idx.column() in (0, self.web_col) and idx.siblingAtColumn(0).data(Qt.ItemDataRole.UserRole)
-        self.viewport().setCursor(Qt.CursorShape.PointingHandCursor if link else Qt.CursorShape.ArrowCursor)
-        super().mouseMoveEvent(event)
 
     def keyPressEvent(self, event):
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.currentItem():
@@ -204,14 +182,7 @@ class Table(QTreeWidget):
         super().keyPressEvent(event)
 
     def add(self, p, row):
-        if p.url:
-            row.setData(0, Qt.ItemDataRole.UserRole, True)
-            row.setToolTip(0, f"Printerpagina openen  ·  {p.url}")
-            link = self.palette().brush(QPalette.ColorRole.Link)
-            for col in (0, self.web_col):
-                if col is not None:
-                    row.setForeground(col, link)
-        elif p.missing:
+        if p.missing:
             for i in range(row.columnCount()):
                 row.setForeground(i, self.palette().brush(QPalette.ColorGroup.Disabled,
                                                           QPalette.ColorRole.Text))
@@ -224,7 +195,7 @@ class Table(QTreeWidget):
 
 def tables():
     overview = Table([("Printer", 192), ("Status", 147), ("Merk", 89), ("Model", 149),
-                      ("IP-adres", 125), ("Toner / inkt", 242), ("Web", 76), ("Meldingen", 168)], 6)
+                      ("IP-adres", 125), ("Toner / inkt", 242), ("Web", 76), ("Meldingen", 168)])
     overview.setItemDelegateForColumn(5, InkDelegate(overview))
     return [
         overview,
@@ -235,13 +206,13 @@ def tables():
     ]
 
 
-def add_rows(views, p):
+def add_rows(views, p, t):
     addr = int(IPv4Address(p.ip))
     time = p.seen.strftime("%H:%M:%S")
     web = p.web[0].upper() if p.url else ""
     minimum = min((s.percent for s in p.inks if s.percent is not None), default=-1)
-    row = Row(p, [p.name, p.status, p.brand, p.model, p.ip, ink_text(p), web,
-                  summary(p)], {4: addr, 5: minimum})
+    row = Row(p, [p.name, t(p.status), p.brand, p.model, p.ip, t.ink_text(p), web,
+                  t.summary(p)], {4: addr, 5: minimum})
     if not p.missing and 0 < len(p.inks) <= 8 and all(
             s.color in COLORS and s.percent is not None for s in p.inks):
         row.setData(5, Qt.ItemDataRole.UserRole, [(s.color, s.reading) for s in p.inks])
@@ -250,15 +221,15 @@ def add_rows(views, p):
     views[0].add(p, row)
     for s in p.supplies:
         level = s.percent if s.percent is not None else -1
-        entry = Row(p, [p.name, p.ip, s.kind, s.color, "", s.reading, s.label],
+        entry = Row(p, [p.name, p.ip, t(s.kind), t(s.color), "", s.format_reading(t), t.label(s)],
                     {1: addr, 4: level, 5: level})
         entry.setSizeHint(0, QSize(0, 28))
         views[1].add(p, entry)
         if level >= 0:
             entry.setText(4, "")
-            views[1].setItemWidget(entry, 4, Meter(s))
-    for severity, msg in ([(1, summary(p))] if p.missing else p.alerts):
-        entry = Row(p, [p.name, p.ip, LEVEL_NAMES[severity], msg, time],
+            views[1].setItemWidget(entry, 4, Meter(s, t))
+    for severity, msg in ([(1, t.summary(p))] if p.missing else p.alerts):
+        entry = Row(p, [p.name, p.ip, t(LEVEL_NAMES[severity]), t.alert(msg), time],
                     {1: addr, 2: severity, 4: p.seen})
         entry.setIcon(2, icon(LEVEL_ICONS[severity]))
         entry.setSizeHint(0, QSize(0, 28))
@@ -273,21 +244,21 @@ class Details(QScrollArea):
         self.setWidgetResizable(True)
         self.setMinimumHeight(134)
         self.last = object()
-        self.display(None)
 
     def sizeHint(self):
         return QSize(800, 182)
 
-    def display(self, p):
-        if self.last is p:
+    def display(self, p, t):
+        if self.last is p and self.language == t.code:
             return
         self.last = p
+        self.language = t.code
         panel = QWidget()
         layout = QHBoxLayout(panel)
         layout.setContentsMargins(16, 8, 16, 10)
         layout.setSpacing(22)
         if not p:
-            msg = plain("Selecteer een printer om de details te bekijken.")
+            msg = plain(t("Selecteer een printer om de details te bekijken."))
             msg.setAlignment(Qt.AlignmentFlag.AlignCenter)
             layout.addWidget(msg)
             self.setWidget(panel)
@@ -311,9 +282,9 @@ class Details(QScrollArea):
         symbol = QLabel()
         symbol.setPixmap(status_icon(p).pixmap(16, 16))
         status.addWidget(symbol)
-        state = p.status
+        state = t(p.status)
         if p.severity and not p.missing and p.state not in ("Onbekend", p.status):
-            state += "  ·  " + p.state
+            state += "  ·  " + t(p.state)
         status.addWidget(plain(state))
         status.addStretch()
         identity.addLayout(status, 2, 1)
@@ -325,7 +296,7 @@ class Details(QScrollArea):
                 btn.clicked.connect(lambda _, s=protocol: self.visit.emit(p.ip, s))
                 actions.addWidget(btn)
         else:
-            actions.addWidget(plain("Geen verbinding" if p.missing else "Geen webpagina gevonden"))
+            actions.addWidget(plain(t("Geen verbinding" if p.missing else "Geen webpagina gevonden")))
         actions.addStretch()
         identity.addLayout(actions, 3, 0, 1, 2)
         identity.setColumnStretch(1, 1)
@@ -335,9 +306,9 @@ class Details(QScrollArea):
         info.setHorizontalSpacing(14)
         info.setVerticalSpacing(4)
         for key, value in (("IP-adres", p.ip), ("Locatie", p.location), ("Serienummer", p.serial),
-                           ("Teller", p.counter), ("Bron", " · ".join(p.sources)),
+                           ("Teller", t.counter(p.counter)), ("Bron", " · ".join(p.sources)),
                            ("Laatst gezien", p.seen.strftime("%H:%M:%S"))):
-            info.addRow(key, plain(value or "—"))
+            info.addRow(t(key), plain(value or "—"))
         layout.addLayout(info, 3)
         levels = QGridLayout()
         levels.setHorizontalSpacing(10)
@@ -353,29 +324,29 @@ class Details(QScrollArea):
         levels.setColumnStretch(1, 1)
         if split:
             levels.setColumnStretch(4, 1)
-        heading = plain(("Toner en inkt" if inks and not waste else "Verbruiksartikelen")
-                        + ("  ·  Laatste meting" if p.missing else ""))
+        heading = plain(t("Toner en inkt" if inks and not waste else "Verbruiksartikelen")
+                        + ("  ·  " + t("Laatste meting") if p.missing else ""))
         header_font = QFont(heading.font())
         header_font.setBold(True)
         heading.setFont(header_font)
         levels.addWidget(heading, 0, 0, 1, columns)
         if not supplies:
-            levels.addWidget(plain("Geen niveaus gemeld"), 1, 0, 1, 3)
+            levels.addWidget(plain(t("Geen niveaus gemeld")), 1, 0, 1, 3)
         for i, s in enumerate(supplies):
             group, row = divmod(i, rows)
             col = 3 * group
-            levels.addWidget(plain(s.color or s.label), row + 1, col)
+            levels.addWidget(plain(t(s.color) or t.label(s)), row + 1, col)
             if s.percent is not None:
-                levels.addWidget(Meter(s), row + 1, col + 1)
-            levels.addWidget(plain(s.reading), row + 1, col + 2, Qt.AlignmentFlag.AlignRight)
+                levels.addWidget(Meter(s, t), row + 1, col + 1)
+            levels.addWidget(plain(s.format_reading(t)), row + 1, col + 2, Qt.AlignmentFlag.AlignRight)
         for row, s in enumerate(waste, rows + 1):
             span = 3 if split else 1
-            levels.addWidget(plain(s.label), row, 0, 1, span)
+            levels.addWidget(plain(t.label(s)), row, 0, 1, span)
             if s.percent is not None:
-                levels.addWidget(Meter(s), row, span, 1, columns - span - 1)
-            levels.addWidget(plain(s.reading), row, columns - 1, Qt.AlignmentFlag.AlignRight)
+                levels.addWidget(Meter(s, t), row, span, 1, columns - span - 1)
+            levels.addWidget(plain(s.format_reading(t)), row, columns - 1, Qt.AlignmentFlag.AlignRight)
         if p.alerts and not p.missing:
-            message = plain(p.alerts[0][1])
+            message = plain(t.alert(p.alerts[0][1]))
             message.setWordWrap(True)
             levels.addWidget(message, rows + len(waste) + 1, 0, 1, columns)
         layout.addLayout(levels, 4)
@@ -385,17 +356,37 @@ class Details(QScrollArea):
 class Settings(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
-        self.setWindowTitle("PrinterPenguin instellen")
+        t = parent.lang
+        self.setWindowTitle(t("PrinterPenguin instellen"))
         self.setMinimumWidth(440)
         layout = QVBoxLayout(self)
         form = QFormLayout()
         layout.addLayout(form)
+        self.language = QComboBox()
+        self.language.addItem("Nederlands", "nl")
+        self.language.addItem("English", "en")
+        self.language.setCurrentIndex(self.language.findData(t.code))
+        form.addRow(t("Taal / Language"), self.language)
+        if not parent.demo:
+            self.network_fields(form, layout, parent)
+        self.error = plain()
+        self.error.setWordWrap(True)
+        layout.addWidget(self.error)
+        buttons = QDialogButtonBox()
+        buttons.addButton(t("Annuleren"), QDialogButtonBox.ButtonRole.RejectRole)
+        buttons.addButton(t("Toepassen"), QDialogButtonBox.ButtonRole.AcceptRole)
+        buttons.accepted.connect(self.validate)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    def network_fields(self, form, layout, parent):
+        t = parent.lang
         net = parent.network.currentData()
         self.scope = QLineEdit(parent.custom)
-        self.scope.setPlaceholderText(str(net.scope()) if net else "Actief lokaal netwerk")
-        form.addRow("IPv4-adres of subnet", self.scope)
+        self.scope.setPlaceholderText(str(net.scope()) if net else t("Actief lokaal netwerk"))
+        form.addRow(t("IPv4-adres of subnet"), self.scope)
         self.version = QComboBox()
-        self.version.addItems(["SNMPv1", "SNMPv2c", "Uit"])
+        self.version.addItems(["SNMPv1", "SNMPv2c", t("Uit")])
         self.version.setCurrentIndex(parent.version)
         form.addRow("SNMP", self.version)
         self.community = QLineEdit(parent.community)
@@ -403,34 +394,29 @@ class Settings(QDialog):
         self.community.setMaxLength(64)
         self.community.setEnabled(parent.version != 2)
         self.version.currentIndexChanged.connect(lambda i: self.community.setEnabled(i != 2))
-        form.addRow("Leescommunity", self.community)
+        form.addRow(t("Leescommunity"), self.community)
         self.interval = QSpinBox()
         self.interval.setRange(1, 60)
         self.interval.setSuffix(" min")
         self.interval.setValue(parent.minutes)
-        form.addRow("Automatische scan elke", self.interval)
-        note = plain("Laat het bereik leeg voor het gekozen netwerk. De community blijft "
-                     "alleen in het geheugen. SNMPv1 en v2c versturen die als leesbare tekst. "
-                     "Gebruik alleen een leescommunity op een vertrouwd netwerk.")
+        form.addRow(t("Automatische scan elke"), self.interval)
+        note = plain(t("Laat het bereik leeg voor het gekozen netwerk. De community blijft "
+                       "alleen in het geheugen. SNMPv1 en v2c versturen die als leesbare tekst. "
+                       "Gebruik alleen een leescommunity op een vertrouwd netwerk."))
         note.setWordWrap(True)
         layout.addWidget(note)
-        self.error = plain()
-        self.error.setWordWrap(True)
-        layout.addWidget(self.error)
-        buttons = QDialogButtonBox()
-        buttons.addButton("Annuleren", QDialogButtonBox.ButtonRole.RejectRole)
-        buttons.addButton("Toepassen en scannen", QDialogButtonBox.ButtonRole.AcceptRole)
-        buttons.accepted.connect(self.validate)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
 
     def validate(self):
+        if self.parent().demo:
+            self.accept()
+            return
+        t = self.parent().lang
         try:
             net = self.parent().network.currentData()
             if net:
-                net.scope(self.scope.text().strip())
+                net.scope(self.scope.text().strip(), translate=t)
             if self.version.currentIndex() != 2 and not self.community.text():
-                raise ValueError("Vul de leescommunity in of zet SNMP uit.")
+                raise ValueError(t("Vul de leescommunity in of zet SNMP uit."))
         except ValueError as exc:
             self.error.setText(str(exc))
             return

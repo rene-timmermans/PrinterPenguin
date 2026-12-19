@@ -17,7 +17,7 @@ class Network:
     local: str
     lan: IPv4Network
 
-    def scope(self, custom=""):
+    def scope(self, custom="", translate=str):
         if not custom:
             if self.lan.prefixlen < 20:
                 return IPv4Network(f"{self.local}/24", strict=False)
@@ -25,11 +25,11 @@ class Network:
         try:
             net = IPv4Network(custom.strip(), strict=False)
         except ValueError:
-            raise ValueError("Vul een IPv4-adres of subnet in, bijvoorbeeld 192.168.1.0/24.") from None
+            raise ValueError(translate("Vul een IPv4-adres of subnet in, bijvoorbeeld 192.168.1.0/24.")) from None
         if not net.subnet_of(self.lan) or net.prefixlen < 20:
-            raise ValueError(f"Kies maximaal 4096 adressen binnen {self.lan}.")
+            raise ValueError(translate("Kies maximaal 4096 adressen binnen {}.").format(self.lan))
         if net.prefixlen == 32 and net.network_address == IPv4Address(self.local):
-            raise ValueError("Kies het IP-adres van de printer.")
+            raise ValueError(translate("Kies het IP-adres van de printer."))
         return net
 
 
@@ -82,11 +82,11 @@ def interfaces():
     return sorted(found, key=lambda n: n.device != default)
 
 
-async def inspect(ip, community, version, hint):
+async def inspect(ip, community, version, hint, language="nl"):
     secure = hint and hint.secure
     snmp, (attrs, secure) = await asyncio.gather(
         mib.probe(ip, community, version),
-        ipp.query(ip, hint.resource if hint else "ipp/print", bool(secure)))
+        ipp.query(ip, hint.resource if hint else "ipp/print", bool(secure), language=language))
     if not snmp and not hint and not attrs:
         return None
     p = snmp or Printer(ip)
@@ -103,7 +103,7 @@ async def inspect(ip, community, version, hint):
     return p
 
 
-async def scan(network, scope, community, version, on_printer, on_progress, previous=()):
+async def scan(network, scope, community, version, on_printer, on_progress, previous=(), language="nl"):
     if scope != network.scope(str(scope)):
         raise ValueError("Ongeldig netwerk")
     addresses = {str(ip) for ip in scope.hosts() if str(ip) != network.local}
@@ -117,7 +117,7 @@ async def scan(network, scope, community, version, on_printer, on_progress, prev
     async def worker():
         nonlocal done
         for addr in pending:
-            printer = await inspect(addr, community, version, hints.get(addr))
+            printer = await inspect(addr, community, version, hints.get(addr), language)
             if printer:
                 on_printer(printer)
             done += 1

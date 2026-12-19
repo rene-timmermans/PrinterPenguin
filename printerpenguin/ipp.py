@@ -25,14 +25,14 @@ REASONS = {
 }
 
 
-def ipp_request(uri):
+def ipp_request(uri, language="nl"):
     def field(tag, name, value):
         name, value = name.encode(), value.encode()
         return struct.pack(">BH", tag, len(name)) + name + struct.pack(">H", len(value)) + value
 
     body = struct.pack(">BBHIB", 1, 1, 11, 1, 1)
     body += field(0x47, "attributes-charset", "utf-8")
-    body += field(0x48, "attributes-natural-language", "nl")
+    body += field(0x48, "attributes-natural-language", language)
     body += field(0x45, "printer-uri", uri)
     for i, attr in enumerate(ATTRIBUTES):
         body += field(0x44, "" if i else "requested-attributes", attr)
@@ -115,13 +115,13 @@ def tls_context():
     return context
 
 
-async def query(ip, path="ipp/print", secure=False, port=631):
+async def query(ip, path="ipp/print", secure=False, port=631, language="nl"):
     connected = False
     result = {}
     resource = path
     path = "/" + quote(resource.lstrip("/"), safe="/-._~")
     scheme = "ipps" if secure else "ipp"
-    data = ipp_request(f"{scheme}://{ip}:{port}{path}")
+    data = ipp_request(f"{scheme}://{ip}:{port}{path}", language)
     headers = (f"POST {path} HTTP/1.1\r\nHost: {ip}:{port}\r\nConnection: close\r\n"
                f"Content-Type: application/ipp\r\nContent-Length: {len(data)}\r\n\r\n")
     try:
@@ -138,7 +138,7 @@ async def query(ip, path="ipp/print", secure=False, port=631):
     except (OSError, EOFError, ValueError, asyncio.LimitOverrunError):
         pass
     if connected and not result and not secure:
-        return await query(ip, resource, True, port)
+        return await query(ip, resource, True, port, language)
     return result, secure
 
 

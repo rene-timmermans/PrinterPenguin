@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch, AsyncMock
 
 from printerpenguin import bonjour, discovery, ipp, mib, snmp
+from printerpenguin.i18n import Language
 from printerpenguin.model import Printer, Supply
 
 
@@ -160,6 +161,11 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(p.inks[0].color, "Geel")
         self.assertEqual(p.sources, ["IPPS"])
 
+    def test_ipp_requests_selected_language(self):
+        uri = "ipp://192.0.2.8/ipp/print"
+        self.assertIn(b"attributes-natural-language\x00\x02nl", ipp.ipp_request(uri))
+        self.assertIn(b"attributes-natural-language\x00\x02en", ipp.ipp_request(uri, "en"))
+
     async def test_http_chunked(self):
         reader = asyncio.StreamReader()
         reader.feed_data(b"HTTP/1.1 200 OK\r\nContent-Type: application/ipp\r\n"
@@ -202,6 +208,10 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([s.percent for s in p.inks], [100, 92, 83, 74, 65, 56])
         mc = p.supplies[-1]
         self.assertEqual((mc.kind, mc.label, mc.reading), ("Afvalinkt", "Onderhoudscartridge (MC)", "90% vrij"))
+        en = Language("en")
+        self.assertEqual((en.label(mc), mc.format_reading(en)), ("Maintenance cartridge (MC)", "90% free"))
+        self.assertIn("Red 83%", en.ink_text(p))
+        self.assertEqual(mc.reading, "90% vrij")
         # SNMPv1 reports the tanks in a different order with unknown levels.
         rows = {(1, i): {5: 5, 6: name, 9: -2} for i, name in enumerate(
             ("Gray", "Canon Red Ink Tank", "Black", "Cyan", "Magenta", "Yellow"))}

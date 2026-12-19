@@ -53,6 +53,7 @@ VSVersionInfo(
     ], cwd=ROOT, check=True)
     shutil.copyfile(ROOT / "LICENSE", app / "LICENSE.txt")
     shutil.copyfile(ROOT / "docs/handleiding.md", app / "Handleiding.md")
+    shutil.copyfile(ROOT / "docs/guide.md", app / "Guide.md")
     licenses = app / "licenses"
     licenses.mkdir(exist_ok=True)
     shutil.copyfile(Path(sys.base_prefix) / "LICENSE.txt", licenses / "Python.txt")

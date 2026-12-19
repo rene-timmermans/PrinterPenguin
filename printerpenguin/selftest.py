@@ -22,7 +22,7 @@ def check_installation(app):
             if window.views[i].topLevelItemCount() != count:
                 raise RuntimeError(f"Incorrect row count on tab {i}")
         window.tabs.setCurrentIndex(0)
-        window.search.setText("Balie")
+        window.search.setText("192.0.2.11")
         if window.current is None or window.current.url != "http://192.0.2.11/":
             raise RuntimeError("Printer selection or URL failed")
         dialog = AboutDialog(window)

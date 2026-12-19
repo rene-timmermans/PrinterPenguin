@@ -10,7 +10,7 @@ install -Dm644 packaging/PrinterPenguin.desktop "$share/applications/PrinterPeng
 install -Dm644 LICENSE "$share/licenses/printerpenguin/LICENSE"
 install -Dm644 LICENSE "$share/doc/printerpenguin/copyright"
 install -Dm644 README.md README.en.md -t "$share/doc/printerpenguin"
-install -Dm644 docs/handleiding.md "$share/doc/printerpenguin/docs/handleiding.md"
+install -Dm644 docs/handleiding.md docs/guide.md -t "$share/doc/printerpenguin/docs"
 install -Dm644 printerpenguin/*.py -t "$app/printerpenguin"
 for size in 16 22 24 32 48 64 128 256 512; do
     file="$size-apps-com.infodatek.printerpenguin.png"

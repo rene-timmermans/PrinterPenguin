@@ -1,17 +1,24 @@
 # PrinterPenguin gebruiken
 
-[Terug naar de hoofdpagina](../README.md)
+[Terug naar de hoofdpagina](../README.md) · [English](guide.md)
+
+## Taal kiezen
+
+Open **Instellingen** met **Ctrl+,** en kies bij **Taal / Language** voor **Nederlands** of **English**.
+Klik op **Toepassen**. De taal verandert direct, zonder nieuwe scan. Om terug te schakelen vanuit het Engels,
+open je **Settings**, kies je **Nederlands** en klik je op **Apply**. De app onthoudt de taal voor je account.
+Namen en locaties van printers blijven ongewijzigd. Teksten van de printer zelf kunnen in een andere taal staan.
 
 ## Gebruik
 
 - **Printers** toont status, fabrikant, model, IP-adres, beschikbare inkt of toner, webtoegang en meldingen. Klik op een kolomkop om te sorteren. Sorteren op toner of inkt gebruikt het laagste bekende percentage per printer.
-- **Klik op de printernaam of de webkolom** om de printerpagina in de standaardbrowser te openen. HTTPS heeft voorrang. Het contextmenu en het detailpaneel bieden beide protocollen aan als ze allebei reageren.
-- Klik in een andere kolom of gebruik de pijltjestoetsen om de details te bekijken. Hier staan onder meer locatie, serienummer, tellerstand en het tijdstip van de meting. Met F8 kun je het paneel verbergen. Je kunt het ook losmaken.
+- Klik op een rij of gebruik de pijltjestoetsen om de details te bekijken. Dit werkt in alle kolommen en op alle tabbladen. In het detailpaneel zie je de locatie, het serienummer, de tellerstand en het tijdstip van de meting. Je kunt het paneel losmaken of verbergen met F8.
+- Gebruik **Printerpagina openen** om de beheerpagina in de standaardbrowser te openen. HTTPS heeft voorrang. Het contextmenu en de knoppen in het detailpaneel bieden beide protocollen aan als ze allebei reageren.
 - **Verbruiksartikelen** laat per artikel het type, de kleur, het niveau en de omschrijving zien. Bij een opvangbak geeft de balk de vrije ruimte aan. ‘Aanwezig’ betekent dat er voorraad is zonder bekend getal. ‘Onbekend’ betekent dat de printer geen bruikbare waarde opgeeft.
 - **Onderhoudscartridge (MC)** vangt overtollige inkt op, onder meer bij het reinigen van de printkop. Bij de [Canon PIXMA G650](https://www.canon.nl/store/canon-mc-g02-onderhoudscartridge/4589C001/) zie je deze apart van de zes inkttanks. Meldt de printer 10% gebruikt, dan toont PrinterPenguin **90% vrij**. Deze waarde telt niet mee bij het sorteren op inktniveau.
 - **Meldingen** bundelt apparatuurstatus, papier- en tonerwaarschuwingen en de meldingen van de printer zelf.
 - **Automatisch scannen** start na afloop van elke scan een wachttijd van standaard twee minuten. Een eerder gevonden printer die niet meer reageert, blijft tijdens de sessie zichtbaar met de laatste meettijd. Het webadres wordt dan uitgeschakeld. Een afgebroken scan verandert de overige printers niet in onbereikbare printers.
-- **Exporteren** schrijft het gefilterde overzicht naar een CSV-bestand, inclusief serienummers en IP-adressen. Verder bewaart PrinterPenguin de inventaris en de instellingen alleen voor de duur van de sessie.
+- **Exporteren** schrijft het gefilterde overzicht naar een CSV-bestand in de gekozen taal, inclusief serienummers en IP-adressen. De printerlijst en de netwerkinstellingen blijven alleen tijdens de sessie in het geheugen.
 - **Help → Over PrinterPenguin** toont de versie, de makers en de licentie. Het venster volgt je [lichte](over-printerpenguin.png) of [donkere](over-printerpenguin-donker.png) kleurenschema.
 
 | Toets | Functie |

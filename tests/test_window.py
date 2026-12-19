@@ -9,10 +9,10 @@ import time
 import unittest
 from unittest.mock import patch
 
-from PySide6.QtCore import Qt, QPoint, QTimer
+from PySide6.QtCore import Qt, QPoint, QTimer, QSettings
 from PySide6.QtGui import QAction
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QDialogButtonBox, QLabel
+from PySide6.QtWidgets import QDialogButtonBox, QLabel, QPushButton
 
 from printerpenguin import discovery, __version__
 from printerpenguin.__main__ import application
@@ -23,7 +23,7 @@ from printerpenguin.window import Window, export_csv
 from printerpenguin.widgets import Meter, Settings
 
 
-async def fake_scan(network, scope, community, version, found, progress, previous):
+async def fake_scan(network, scope, community, version, found, progress, previous, language):
     progress(0, 7)
     for i, p in enumerate(examples()):
         p.missing = False
@@ -40,7 +40,9 @@ class WindowTests(unittest.TestCase):
         net = discovery.Network("test", "192.168.10.2", IPv4Network("192.168.10.0/24"))
         self.enterContext(patch.object(discovery, "interfaces", return_value=[net]))
         self.enterContext(patch.object(discovery, "scan", fake_scan))
-        self.w = Window()
+        self.temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.preferences = QSettings(str(self.temp / "prefs.ini"), QSettings.Format.IniFormat)
+        self.w = Window(preferences=self.preferences)
         self.w.show()
         self.addCleanup(self.w.close)
         self.wait_finished()
@@ -105,21 +107,142 @@ class WindowTests(unittest.TestCase):
         positions = [html.index(block) for block in blocks]
         self.assertEqual(positions, sorted(positions))
 
-    def test_links_and_selection(self):
+    def test_click_selects_only_on_all_tabs(self):
         with patch("printerpenguin.window.QDesktopServices.openUrl", return_value=True) as launch:
-            self.click(1, 1)
-            launch.assert_not_called()
+            self.click(1, 0)
             self.assertEqual(self.w.current.name, "Balie")
             self.assertEqual(self.w.details.last.name, "Balie")
-            self.click(1, 0)
-            self.assertEqual(launch.call_args.args[0].toString(), "http://192.0.2.11/")
             self.click(0, 6)
+            self.assertEqual(self.w.current.name, "Administratie")
+            for tab in (1, 2):
+                self.w.tabs.setCurrentIndex(tab)
+                self.app.processEvents()
+                self.click(1, 0)
+                self.assertIs(self.w.current, self.w.details.last)
+            launch.assert_not_called()
+
+    def test_explicit_browser_actions(self):
+        with patch("printerpenguin.window.QDesktopServices.openUrl", return_value=True) as launch:
+            self.w.visit.trigger()
             self.assertEqual(launch.call_args.args[0].toString(), "https://192.0.2.10/")
-            self.w.details.visit.emit(self.w.current.ip, "http")
+            buttons = {b.text(): b for b in self.w.details.widget().findChildren(QPushButton)}
+            buttons["HTTP"].click()
             self.assertEqual(launch.call_args.args[0].toString(), "http://192.0.2.10/")
+            buttons["HTTPS"].click()
+            self.assertEqual(launch.call_args.args[0].toString(), "https://192.0.2.10/")
             QTest.keyClick(self.w.views[0], Qt.Key.Key_Return)
             self.assertEqual(launch.call_args.args[0].toString(), "https://192.0.2.10/")
             self.assertEqual(launch.call_count, 4)
+
+    def choose_language(self, code, cancel=False, window=None):
+        w = window or self.w
+
+        def choose():
+            dialog = self.app.activeModalWidget()
+            dialog.language.setCurrentIndex(dialog.language.findData(code))
+            if cancel:
+                dialog.reject()
+            else:
+                dialog.validate()
+
+        QTimer.singleShot(0, choose)
+        w.configure.trigger()
+        self.app.processEvents()
+
+    def test_language_switch_preserves_results_and_selection(self):
+        w = self.w
+        self.click(1, 0)
+        before = w.current
+        w.search.setText("Balie")
+        w.filter.setCurrentIndex(1)
+        w.tabs.setCurrentIndex(2)
+        self.choose_language("en")
+        self.assertIsNone(w.worker)
+        self.assertIs(w.current, before)
+        self.assertEqual(w.filter.currentText(), "With alerts")
+        self.assertEqual(w.search.text(), "Balie")
+        self.assertEqual(w.tabs.currentIndex(), 2)
+        self.assertEqual(w.tabs.tabText(2), "Alerts (1)")
+        self.assertEqual(w.views[2].topLevelItem(0).text(3), "Low toner")
+        self.assertEqual(w.views[0].headerItem().text(4), "IP address")
+        self.assertEqual(w.views[0].currentItem().text(1), "Warning")
+        self.assertEqual(w.visit.text(), "Open printer page")
+        self.assertEqual(w.dock.windowTitle(), "Printer details")
+        self.assertEqual(w.dock.toggleViewAction().text(), "Printer details")
+        self.assertIn("&Settings", [a.text() for a in w.menuBar().actions()])
+        self.assertIn("Last scan at", w.statusBar().currentMessage())
+        self.assertIn("Black", [l.text() for l in w.details.widget().findChildren(QLabel)])
+        self.assertEqual(AboutDialog(w).windowTitle(), "About PrinterPenguin")
+        with patch("printerpenguin.window.QMessageBox.information") as show:
+            w.help()
+            self.assertIn("Open printer page", show.call_args.args[2])
+        w.search.setText("black warning")
+        self.assertEqual(w.views[0].topLevelItemCount(), 1)
+        w.search.clear()
+        self.choose_language("nl")
+        self.assertEqual(w.tabs.tabText(2), "Meldingen (2)")
+        self.assertEqual(w.dock.windowTitle(), "Printerdetails")
+        self.assertEqual(w.visit.text(), "Printerpagina openen")
+        self.assertIn("Laatste scan om", w.statusBar().currentMessage())
+
+    def test_language_persisted_without_network_data(self):
+        self.choose_language("en", cancel=True)
+        self.assertEqual(self.w.lang.code, "nl")
+        self.assertFalse(self.preferences.contains("language"))
+        self.w.community = "do-not-store"
+        self.choose_language("en")
+        saved = QSettings(self.preferences.fileName(), QSettings.Format.IniFormat)
+        self.assertEqual(saved.allKeys(), ["language"])
+        self.assertEqual(saved.value("language"), "en")
+        demo = Window(examples(), preferences=saved)
+        self.addCleanup(demo.close)
+        demo.show()
+        self.assertEqual(demo.refresh.text(), "Scan now")
+        self.assertIn("Sample data", demo.windowTitle())
+        self.assertTrue(demo.configure.isEnabled())
+        self.choose_language("nl", window=demo)
+        self.assertEqual(demo.network.currentText(), "Voorbeeldnetwerk")
+        self.assertFalse(demo.refresh.isEnabled())
+        self.assertIsNone(demo.worker)
+
+    def test_english_validation_and_csv(self):
+        self.choose_language("en")
+        dialog = Settings(self.w)
+        self.assertEqual(dialog.language.currentText(), "English")
+        dialog.scope.setText("10.0.0.0/8")
+        dialog.validate()
+        self.assertIn("Choose up to 4096 addresses", dialog.error.text())
+        path = self.temp / "output.csv"
+        with patch("printerpenguin.window.QFileDialog.getSaveFileName", return_value=(str(path), "")):
+            self.w.save()
+        with path.open(encoding="utf-8-sig") as file:
+            rows = list(csv.reader(file, delimiter=";"))
+        self.assertIn("Serial number", rows[0])
+        self.assertEqual(rows[1][1], "Ready")
+        self.assertIn("Black 79%", rows[1][8])
+        self.assertEqual(rows[1][7], "18,432 impressions")
+
+    def test_language_and_network_settings_together(self):
+        seen = []
+
+        async def scan(*args):
+            seen.append((str(args[1]), args[-1]))
+            await fake_scan(*args)
+
+        def apply_settings():
+            dialog = self.app.activeModalWidget()
+            dialog.language.setCurrentIndex(dialog.language.findData("en"))
+            dialog.scope.setText("192.168.10.3")
+            dialog.validate()
+
+        with patch.object(discovery, "scan", scan):
+            QTimer.singleShot(0, apply_settings)
+            self.w.configure.trigger()
+            self.wait_finished()
+        self.assertEqual(seen, [("192.168.10.3/32", "en")])
+        self.assertEqual(self.w.views[0].currentItem().text(1), "Ready")
+        self.assertEqual(self.w.current.name, "Administratie")
+        self.assertEqual(self.preferences.allKeys(), ["language"])
 
     def test_search_tabs_filters(self):
         w = self.w

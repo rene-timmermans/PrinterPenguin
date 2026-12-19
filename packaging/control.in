@@ -10,4 +10,4 @@ Homepage: https://github.com/rene-timmermans/PrinterPenguin
 Description: Network printer status, ink and toner levels and alerts
  Discover local printers via Bonjour, SNMP and IPP. Inspect consumables
  and errors, open the printer web interface or export the list to CSV.
- The desktop interface is in Dutch.
+ The desktop interface is available in Dutch and English.

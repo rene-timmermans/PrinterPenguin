@@ -57,13 +57,17 @@ class Supply:
 
     @property
     def reading(self):
+        return self.format_reading(str)
+
+    def format_reading(self, translate):
+        suffix = " " + translate("vrij") if self.waste else ""
         if self.percent is not None:
-            return f"{self.percent}%" + (" vrij" if self.waste else "")
+            return f"{self.percent}%" + suffix
         if self.level == -3:
-            return "Ruimte vrij" if self.waste else "Aanwezig"
+            return translate("Ruimte vrij" if self.waste else "Aanwezig")
         if self.level is None or self.level < 0:
-            return "Onbekend"
-        return f"{self.level} eenheden" + (" vrij" if self.waste else "")
+            return translate("Onbekend")
+        return f"{self.level} " + translate("eenheden") + suffix
 
 
 @dataclass

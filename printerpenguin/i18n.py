@@ -1,0 +1,230 @@
+"""Translate at display time so scans, protocol values and device identities stay intact."""
+
+HELP = {
+    "nl": (
+        "Kies je lokale netwerk. Met F5 zoek je naar printers via Bonjour, SNMP en IPP. "
+        "In Instellingen kun je de taal kiezen en het bereik beperken tot een subnet of één adres.\n\n"
+        "Klik op een rij om de printerdetails te bekijken. Open de beheerpagina met "
+        "‘Printerpagina openen’ of kies HTTP of HTTPS in de details of via de rechtermuisknop.\n\n"
+        "Gebruik Ctrl+F om te filteren, F8 voor de details en Esc om te stoppen. "
+        "Automatisch scannen werkt zolang dit venster open is.\n\n"
+        "Onbekend betekent dat de printer geen bruikbare meting doorgeeft. "
+        "Bij een afvalbak zie je hoeveel ruimte nog vrij is.\n\n"
+        "Voor SNMP gebruikt PrinterPenguin de Printer-MIB (RFC 3805) en de Host Resources MIB (RFC 2790)."
+    ),
+    "en": (
+        "Select your local network. Press F5 to scan for printers using Bonjour, SNMP and IPP. "
+        "In Settings you can choose a language and limit the scan to a subnet or a single address.\n\n"
+        "Select a row to see printer details. Use ‘Open printer page’ to open the management page, "
+        "or choose HTTP or HTTPS in the details panel or the right-click menu.\n\n"
+        "Press Ctrl+F to filter, F8 to toggle details and Esc to stop scanning. "
+        "Auto scan runs while this window is open.\n\n"
+        "Unknown means the printer hasn't provided a usable reading. "
+        "Waste levels show the space left in the container.\n\n"
+        "PrinterPenguin uses the Printer MIB (RFC 3805) and Host Resources MIB (RFC 2790) for SNMP."
+    ),
+}
+
+EN = {
+    # Menus, actions and views
+    "&Bestand": "&File",
+    "Beel&d": "&View",
+    "&Netwerk": "&Network",
+    "&Instellingen": "&Settings",
+    "Hoofdwerkbalk": "Main toolbar",
+    "Nu scannen": "Scan now",
+    "Stoppen": "Stop",
+    "Automatisch scannen": "Auto scan",
+    "Elke {} min opnieuw scannen": "Scan every {} min",
+    "Printerpagina openen": "Open printer page",
+    "Printerdetails": "Printer details",
+    "Exporteren…": "Export…",
+    "Instellingen…": "Settings…",
+    "Netwerken vernieuwen": "Refresh networks",
+    "Afsluiten": "Quit",
+    "Filteren": "Filter",
+    "PrinterPenguin gebruiken": "Using PrinterPenguin",
+    "Over PrinterPenguin": "About PrinterPenguin",
+    "Openen via {}": "Open via {}",
+    "IP-adres kopiëren": "Copy IP address",
+    "Details tonen": "Show details",
+    "Actieve netwerkverbinding": "Active network connection",
+    "Netwerk": "Network",
+    "Geen netwerk": "No network",
+    "Voorbeeldnetwerk": "Sample network",
+    "Voorbeeldgegevens": "Sample data",
+    "Administratie": "Accounts", "Balie": "Front desk", "Expeditie": "Shipping",
+    "Kantoor": "Office", "Kopieerruimte": "Copy room", "Vergaderzaal": "Meeting room",
+    "Eerste verdieping": "First floor", "Ontvangst": "Reception", "Magazijn": "Warehouse",
+    "Kamer 1.12": "Room 1.12", "Begane grond": "Ground floor", "Atelier": "Workshop", "Zaal 2": "Room 2",
+    "Voorbeeldgegevens · Netwerk en weblinks zijn uitgeschakeld": "Sample data · Network access and web links are disabled",
+    "Voorbeeldgegevens · Weblinks zijn uitgeschakeld": "Sample data · Web links are disabled",
+    "Filter op printer, merk, model, locatie, IP-adres of melding…":
+        "Filter by printer, brand, model, location, IP address or alert…",
+    "Statusfilter": "Status filter",
+    "Alle printers": "All printers",
+    "Met melding": "With alerts",
+    "Met storing": "With errors",
+    "Verbruiksartikelen": "Supplies",
+    "Meldingen": "Alerts",
+    "Merk": "Brand",
+    "IP-adres": "IP address",
+    "Locatie": "Location",
+    "Serienummer": "Serial number",
+    "Teller": "Counter",
+    "Toner / inkt": "Toner / ink",
+    "Toner en inkt": "Toner and ink",
+    "Webpagina": "Web page",
+    "Bron": "Source",
+    "Laatst gezien": "Last seen",
+    "Kleur": "Colour",
+    "Niveau": "Level",
+    "Resterend": "Remaining",
+    "Omschrijving": "Description",
+    "Ernst": "Severity",
+    "Melding": "Alert",
+    "Informatie": "Information",
+    "Selecteer een printer om de details te bekijken.": "Select a printer to see its details.",
+    "Geen verbinding": "No connection",
+    "Geen webpagina gevonden": "No web page found",
+    "Laatste meting": "Last reading",
+    "Geen niveaus gemeld": "No levels reported",
+    # Status bar, filters and files
+    "Geen actieve lokale IPv4-verbinding": "No active local IPv4 connection",
+    "Printers zoeken op {}  ·  {} van {} adressen": "Searching for printers on {}  ·  {} of {} addresses",
+    "Scannen mislukt  ·  {}": "Scan failed  ·  {}",
+    "Scan gestopt": "Scan stopped",
+    "{}  ·  Laatste scan om {}": "{}  ·  Last scan at {}",
+    "Printers zoeken…": "Searching for printers…",
+    "Verbind met je lokale netwerk en druk op F5 om te scannen.": "Connect to your local network and press F5 to scan.",
+    "Geen printers gevonden.\nControleer het gekozen netwerk en de SNMP-instellingen of vul het IP-adres van de printer in.":
+        "No printers found.\nCheck the selected network and SNMP settings or enter the printer’s IP address.",
+    "Geen printers die aan het filter voldoen.": "No printers match the filter.",
+    "Deze printers melden geen verbruiksniveaus.": "These printers do not report supply levels.",
+    "Geen meldingen.": "No alerts.",
+    "{} van {} printers": "{} of {} printers",
+    "{} met aandachtspunt": "{} requiring attention",
+    "Geen bereikbare printerpagina op poort 443 of 80.": "No printer page available on port 443 or 80.",
+    "Kon de standaardbrowser niet openen.": "Could not open the default browser.",
+    "Geopend in de standaardbrowser  ·  {}": "Opened in the default browser  ·  {}",
+    "Printeroverzicht exporteren": "Export printer list",
+    "CSV-bestand (*.csv)": "CSV file (*.csv)",
+    "Overzicht opgeslagen in {}": "Printer list saved to {}",
+    "Exporteren mislukt": "Export failed",
+    # Settings
+    "PrinterPenguin instellen": "PrinterPenguin settings",
+    "Taal / Language": "Language / Taal",
+    "Actief lokaal netwerk": "Active local network",
+    "IPv4-adres of subnet": "IPv4 address or subnet",
+    "Uit": "Off",
+    "Leescommunity": "Read community",
+    "Automatische scan elke": "Auto scan every",
+    "Laat het bereik leeg voor het gekozen netwerk. De community blijft alleen in het geheugen. "
+    "SNMPv1 en v2c versturen die als leesbare tekst. Gebruik alleen een leescommunity op een vertrouwd netwerk.":
+        "Leave the range blank to scan the selected network. The community is kept in memory only. "
+        "SNMPv1 and v2c send it in plain text. Use a read-only community on a trusted network.",
+    "Annuleren": "Cancel",
+    "Toepassen": "Apply",
+    "Vul de leescommunity in of zet SNMP uit.": "Enter the read community or turn off SNMP.",
+    "Vul een IPv4-adres of subnet in, bijvoorbeeld 192.168.1.0/24.": "Enter an IPv4 address or subnet, such as 192.168.1.0/24.",
+    "Kies maximaal 4096 adressen binnen {}.": "Choose up to 4096 addresses within {}.",
+    "Kies het IP-adres van de printer.": "Choose the printer’s IP address.",
+    "Ongeldig netwerk": "Invalid network",
+    # Device status and known IPP / SNMP alerts
+    "Geen reactie": "No response",
+    "Geen reactie bij de laatste scan": "No response during the last scan",
+    "Onbekend": "Unknown",
+    "Gereed": "Ready",
+    "Afdrukken": "Printing",
+    "Opwarmen": "Warming up",
+    "Gestopt": "Stopped",
+    "Storing": "Error",
+    "Waarschuwing": "Warning",
+    "Papier op": "Out of paper",
+    "Papier nodig": "Paper required",
+    "Papier bijna op": "Low paper",
+    "Papier vastgelopen": "Paper jam",
+    "Klep open": "Cover open",
+    "Toner bijna op": "Low toner",
+    "Toner of inkt bijna op": "Low toner or ink",
+    "Toner of inkt op": "Out of toner or ink",
+    "Afvalbak bijna vol": "Waste container almost full",
+    "Afvalbak vol": "Waste container full",
+    "Onderbroken": "Paused",
+    "Uitvoerlade vol": "Output tray full",
+    "Uitvoerlade bijna vol": "Output tray almost full",
+    "Printer offline": "Printer offline",
+    "Invoerlade ontbreekt": "Input tray missing",
+    "Uitvoerlade ontbreekt": "Output tray missing",
+    "Verbruiksartikel ontbreekt": "Supply missing",
+    "Invoerlade leeg": "Input tray empty",
+    "Onderhoud achterstallig": "Maintenance overdue",
+    "Service nodig": "Service required",
+    "Verbinding maken": "Connecting",
+    "Uitgeschakeld": "Shut down",
+    "Printer gestopt": "Printer stopped",
+    "Ongeldig certificaat": "Invalid certificate",
+    "Printer buiten gebruik": "Printer out of service",
+    "Printer meldt een waarschuwing": "Printer reported a warning",
+    "Printermelding {}": "Printer alert {}",
+    "Een deel van de SNMP-gegevens ontbreekt": "Some SNMP data is missing",
+    # Supplies
+    "Zwart": "Black", "Cyaan": "Cyan", "Geel": "Yellow", "Grijs": "Grey", "Rood": "Red",
+    "Inkt": "Ink", "Afvalinkt": "Waste ink", "Afvaltoner": "Waste toner",
+    "Inktlint": "Ink ribbon", "Ontwikkelaar": "Developer", "Fuserolie": "Fuser oil",
+    "Was": "Wax", "Waslint": "Wax ribbon", "Afvalwas": "Waste wax",
+    "Coronadraad": "Corona wire", "Olielont": "Oil wick", "Reiniging": "Cleaner",
+    "Reinigingskussen": "Cleaning pad", "Transferunit": "Transfer unit", "Olie-eenheid": "Oil unit",
+    "Afvalwater": "Waste water", "Lijmtoevoeging": "Glue additive", "Afvalpapier": "Waste paper",
+    "Bindmateriaal": "Binding supplies", "Band": "Banding supplies", "Hechtdraad": "Stitching wire",
+    "Krimpfolie": "Shrink wrap", "Inpakpapier": "Paper wrap", "Nietjes": "Staples",
+    "Inlegvellen": "Inserts", "Omslagen": "Covers", "Overig": "Other", "Drumeenheid": "Drum unit",
+    "Onderhoudscartridge (MC)": "Maintenance cartridge (MC)",
+    "Aanwezig": "Present", "Ruimte vrij": "Space available", "vrij": "free", "eenheden": "units",
+    "afdrukken": "impressions", "vellen": "sheets",
+    # About
+    "Over {}": "About {}",
+    "Bekijk de status en meldingen van je netwerkprinters en zie hoeveel inkt of toner er nog is.":
+        "Check the status and alerts of your network printers and see how much ink or toner is left.",
+    "Gemaakt door": "Created by",
+    "met Codex (OpenAI)": "with Codex (OpenAI)",
+    "Licentie": "Licence",
+    "Vrije software onder de GNU General Public License, versie 3 of later.":
+        "Free software under the GNU General Public License, version 3 or later.",
+    "Gebouwd met Python {}, Qt {} en PySide6 {}.": "Built with Python {}, Qt {} and PySide6 {}.",
+}
+
+
+class Language:
+    def __init__(self, code="nl"):
+        self.code = "en" if code == "en" else "nl"
+
+    def __call__(self, text, *args):
+        if self.code == "en":
+            text = EN.get(text, text)
+        return text.format(*args) if args else text
+
+    def counter(self, counter):
+        number, _, unit = counter.partition(" ")
+        if self.code == "en" and unit in ("afdrukken", "vellen"):
+            return f"{number.replace('.', ',')} {self(unit)}"
+        return counter
+
+    def alert(self, message):
+        prefix, _, number = message.partition(" ")
+        if prefix == "Printermelding" and number.isdigit():
+            return self("Printermelding {}", number)
+        return self(message)
+
+    def summary(self, printer):
+        if printer.missing:
+            return self("Geen reactie bij de laatste scan")
+        return " · ".join(self.alert(msg) for _, msg in printer.alerts)
+
+    def ink_text(self, printer):
+        return "  ".join(f"{self(s.color or s.kind)} {s.format_reading(self)}" for s in printer.inks)
+
+    def label(self, supply):
+        if supply.label == f"{supply.kind} · {supply.color}":
+            return f"{self(supply.kind)} · {self(supply.color)}"
+        return self(supply.label)

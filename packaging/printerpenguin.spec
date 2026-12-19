@@ -17,7 +17,7 @@ Recommends:     qt6-qtwayland
 %description
 Discover local printers via Bonjour, SNMP and IPP. Inspect consumables
 and errors, open the printer web interface or export the list to CSV.
-The desktop interface is in Dutch.
+The desktop interface is available in Dutch and English.
 
 %prep
 %setup -q
