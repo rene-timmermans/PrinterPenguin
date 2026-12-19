@@ -32,6 +32,7 @@ class InstallTests(unittest.TestCase):
         config = configparser.ConfigParser(interpolation=None)
         config.read(self.launcher, encoding="utf-8")
         entry = config["Desktop Entry"]
+        self.assertEqual(entry["Categories"], "Qt;KDE;Office;")
         self.assertEqual(Path(entry["Path"]), ROOT)
         self.assertTrue(Path(entry["Icon"]).is_file())
         args = shlex.split(entry["Exec"].replace("%%", "%"))

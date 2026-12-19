@@ -18,8 +18,10 @@ Messages supplied by the printer itself may appear in a different language.
 - Select a row in any tab to see the details. This also works in the printer name and **Web** columns.
   The details panel shows the location, serial number, counter and time of the last reading when available.
   Press **F8** to hide or show it.
-- **Open printer page** opens the selected device in your default browser. PrinterPenguin prefers HTTPS.
-  Use the **HTTP** and **HTTPS** buttons in the details panel or the right-click menu to choose a protocol.
+- Click an empty area of the list or the filter bar to clear the selection on all three tabs.
+  The selection stays empty across scans until you choose another row.
+- Under **Open printer page** in the details panel, choose **HTTPS** or **HTTP** to open the management page.
+  Only available protocols appear here and in the right-click menu. **Enter** and **Ctrl+O** use HTTPS when available.
 - **Supplies** lists the type, colour, level and description of each item. *Present* means the printer reports
   some supply remaining without a number. *Unknown* means there is no usable reading.
 - A **maintenance cartridge (MC)** collects waste ink. If a printer reports 10% used, PrinterPenguin shows

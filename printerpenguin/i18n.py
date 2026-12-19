@@ -4,8 +4,9 @@ HELP = {
     "nl": (
         "Kies je lokale netwerk. Met F5 zoek je naar printers via Bonjour, SNMP en IPP. "
         "In Instellingen kun je de taal kiezen en het bereik beperken tot een subnet of één adres.\n\n"
-        "Klik op een rij om de printerdetails te bekijken. Open de beheerpagina met "
-        "‘Printerpagina openen’ of kies HTTP of HTTPS in de details of via de rechtermuisknop.\n\n"
+        "Klik op een rij om de printerdetails te bekijken. Klik op een lege plek in de lijst "
+        "of in de filterbalk om de selectie op te heffen.\n\n"
+        "Kies onder ‘Printerpagina openen’ voor HTTP of HTTPS. Dit kan ook via de rechtermuisknop.\n\n"
         "Gebruik Ctrl+F om te filteren, F8 voor de details en Esc om te stoppen. "
         "Automatisch scannen werkt zolang dit venster open is.\n\n"
         "Onbekend betekent dat de printer geen bruikbare meting doorgeeft. "
@@ -15,8 +16,9 @@ HELP = {
     "en": (
         "Select your local network. Press F5 to scan for printers using Bonjour, SNMP and IPP. "
         "In Settings you can choose a language and limit the scan to a subnet or a single address.\n\n"
-        "Select a row to see printer details. Use ‘Open printer page’ to open the management page, "
-        "or choose HTTP or HTTPS in the details panel or the right-click menu.\n\n"
+        "Select a row to see printer details. Click an empty area of the list or the filter bar "
+        "to clear the selection.\n\n"
+        "Choose HTTP or HTTPS under ‘Open printer page’ or in the right-click menu.\n\n"
         "Press Ctrl+F to filter, F8 to toggle details and Esc to stop scanning. "
         "Auto scan runs while this window is open.\n\n"
         "Unknown means the printer hasn't provided a usable reading. "

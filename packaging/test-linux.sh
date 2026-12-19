@@ -21,7 +21,7 @@ case "$family" in
 esac
 cd /tmp
 test -x /usr/bin/printerpenguin
-test -s /usr/share/applications/PrinterPenguin.desktop
+grep -Fxq 'Categories=Qt;KDE;Office;' /usr/share/applications/PrinterPenguin.desktop
 test -s /usr/share/icons/hicolor/256x256/apps/com.infodatek.printerpenguin.png
 test -s /usr/share/licenses/printerpenguin/LICENSE
 command -v ip

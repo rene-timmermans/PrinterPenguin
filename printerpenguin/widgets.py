@@ -88,7 +88,7 @@ class Meter(QProgressBar):
             color = (QColor(COLORS[self.color][0]) if self.color in COLORS
                      else self.palette().color(QPalette.ColorRole.Highlight))
             if self.color == "Zwart" and self.palette().base().color().lightness() < 120:
-                color = QColor("#929aa4")
+                painter.setPen(self.palette().mid().color())
             r.setWidth(max(2, r.width() * self.value() / 100))
             painter.setBrush(color)
             painter.drawRoundedRect(r, 2, 2)
@@ -155,7 +155,6 @@ class Row(QTreeWidgetItem):
 
 class Table(QTreeWidget):
     openRequested = Signal(str)
-    selectionUpdated = Signal()
 
     def __init__(self, columns):
         super().__init__()
@@ -172,12 +171,22 @@ class Table(QTreeWidget):
             self.setColumnWidth(i, size)
         self.setSortingEnabled(True)
         self.sortByColumn(0, Qt.SortOrder.AscendingOrder)
-        self.itemSelectionChanged.connect(self.selectionUpdated)
+        self.auto_select = True
+        self.itemSelectionChanged.connect(self._selection_changed)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
 
+    def _selection_changed(self):
+        # Signals are blocked while rebuilding the rows. Remember a user's
+        # empty selection even if a filter temporarily hides all the rows.
+        self.auto_select = bool(self.selectedItems())
+
+    def deselect(self):
+        self.auto_select = False
+        self.selectionModel().clear()
+
     def keyPressEvent(self, event):
-        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.currentItem():
-            self.openRequested.emit(self.currentItem().ip)
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.selected_ip:
+            self.openRequested.emit(self.selected_ip)
             return
         super().keyPressEvent(event)
 
@@ -190,7 +199,8 @@ class Table(QTreeWidget):
 
     @property
     def selected_ip(self):
-        return self.currentItem().ip if self.currentItem() else ""
+        rows = self.selectedItems()
+        return rows[0].ip if rows else ""
 
 
 def tables():
@@ -288,17 +298,22 @@ class Details(QScrollArea):
         status.addWidget(plain(state))
         status.addStretch()
         identity.addLayout(status, 2, 1)
-        actions = QHBoxLayout()
-        actions.setSpacing(6)
         if p.url:
-            for protocol in p.web:
+            actions = QGridLayout()
+            actions.setHorizontalSpacing(6)
+            actions.setVerticalSpacing(3)
+            caption = plain(t("Printerpagina openen"))
+            caption.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            actions.addWidget(caption, 0, 0, 1, len(p.web))
+            for col, protocol in enumerate(p.web):
                 btn = QPushButton(icon("external-link"), protocol.upper())
                 btn.clicked.connect(lambda _, s=protocol: self.visit.emit(p.ip, s))
-                actions.addWidget(btn)
+                actions.addWidget(btn, 1, col)
+                actions.setColumnStretch(col, 1)
+            identity.addLayout(actions, 3, 0, 1, 2, Qt.AlignmentFlag.AlignLeft)
         else:
-            actions.addWidget(plain(t("Geen verbinding" if p.missing else "Geen webpagina gevonden")))
-        actions.addStretch()
-        identity.addLayout(actions, 3, 0, 1, 2)
+            message = t("Geen verbinding" if p.missing else "Geen webpagina gevonden")
+            identity.addWidget(plain(message), 3, 0, 1, 2)
         identity.setColumnStretch(1, 1)
         layout.addLayout(identity, 3)
         info = QFormLayout()

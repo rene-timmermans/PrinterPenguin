@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from PySide6.QtCore import Qt, QPoint, QTimer, QSettings
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAction, QColor, QPalette
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QDialogButtonBox, QLabel, QPushButton
 
@@ -120,6 +120,59 @@ class WindowTests(unittest.TestCase):
                 self.click(1, 0)
                 self.assertIs(self.w.current, self.w.details.last)
             launch.assert_not_called()
+
+    def test_deselect_single_row_on_each_tab(self):
+        w = self.w
+        w.search.setText("Expeditie")
+        with patch("printerpenguin.window.QDesktopServices.openUrl") as launch:
+            for tab, table in enumerate(w.views):
+                w.tabs.setCurrentIndex(tab)
+                self.app.processEvents()
+                self.assertEqual(table.topLevelItemCount(), 1)
+                self.click(0, 0)
+                self.assertEqual(w.current.name, "Expeditie")
+                blank = QPoint(10, table.viewport().height() - 5)
+                self.assertIsNone(table.itemAt(blank))
+                QTest.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, pos=blank)
+                self.assertFalse(any(v.selectedItems() for v in w.views))
+                self.assertIsNone(w.current)
+                self.assertIsNone(w.details.last)
+                self.assertFalse(w.visit.isEnabled())
+                QTest.keyClick(table, Qt.Key.Key_Return)
+                self.click(0, 1)
+                self.assertEqual(w.current.name, "Expeditie")
+                QTest.mouseClick(w.search, Qt.MouseButton.LeftButton)
+                self.assertIsNone(w.current)
+                self.assertFalse(table.selectedItems())
+                w.search.setText("geen resultaat")
+                w.search.setText("Expeditie")
+                self.assertIsNone(w.current)
+            launch.assert_not_called()
+        w.refresh.trigger()
+        self.wait_finished()
+        self.assertFalse(any(v.selectedItems() for v in w.views))
+        self.click(0, 0)
+        w.render()
+        self.assertEqual(w.current.name, "Expeditie")
+
+    def test_printer_page_caption_and_menus(self):
+        w = self.w
+        for code, text in (("nl", "Printerpagina openen"), ("en", "Open printer page")):
+            self.choose_language(code)
+            self.assertNotIn(w.visit, w.toolbar.actions())
+            for menu in w.menuBar().actions():
+                self.assertNotIn(w.visit, menu.menu().actions())
+            for row, count in ((0, 2), (1, 1)):
+                self.click(row, 0)
+                self.app.processEvents()
+                panel = w.details.widget()
+                caption, = [l for l in panel.findChildren(QLabel) if l.text() == text]
+                buttons = panel.findChildren(QPushButton)
+                self.assertEqual(len(buttons), count)
+                area = buttons[0].geometry().united(buttons[-1].geometry())
+                self.assertLess(caption.geometry().bottom(), area.top())
+                self.assertAlmostEqual(caption.geometry().center().x(), area.center().x(), delta=1)
+                self.assertTrue(caption.alignment() & Qt.AlignmentFlag.AlignHCenter)
 
     def test_explicit_browser_actions(self):
         with patch("printerpenguin.window.QDesktopServices.openUrl", return_value=True) as launch:
@@ -325,6 +378,16 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(len(details.findChildren(Meter)), 7)
         labels = {label.text() for label in details.findChildren(QLabel)}
         self.assertTrue({"Grijs", "Rood", "Onderhoudscartridge (MC)", "90% vrij"} <= labels)
+        for meter in details.findChildren(Meter):
+            if meter.color not in ("Zwart", "Grijs"):
+                continue
+            for base in ("black", "white"):
+                palette = meter.palette()
+                palette.setColor(QPalette.ColorRole.Base, QColor(base))
+                meter.setPalette(palette)
+                image = meter.grab().toImage()
+                pixel = image.pixelColor(image.rect().center())
+                self.assertEqual(pixel.name(), "#000000" if meter.color == "Zwart" else "#86919b")
 
     def test_csv(self):
         p = self.w.current

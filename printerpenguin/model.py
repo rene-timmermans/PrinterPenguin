@@ -15,7 +15,7 @@ def clean(raw):
 
 
 COLORS = {
-    "Zwart": ("#34383f", "black", "zwart", "schwarz", "noir", "nero", "negro", "bk"),
+    "Zwart": ("#000000", "black", "zwart", "schwarz", "noir", "nero", "negro", "bk"),
     "Cyaan": ("#009ec9", "cyan", "cyaan", "cian"),
     "Magenta": ("#d63384", "magenta"),
     "Geel": ("#eab912", "yellow", "geel", "gelb", "jaune", "giallo", "amarillo"),

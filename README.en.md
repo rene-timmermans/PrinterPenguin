@@ -28,8 +28,8 @@ network side by side. Select a row to see the printer’s details.
 
 **Manage printers**
 - Click any column to select a printer. Press **F8** to show or hide the details panel.
-- Use **Open printer page** to open the management page in your browser. PrinterPenguin prefers HTTPS.
-  The details panel and right-click menu let you choose **HTTP** or **HTTPS** when available.
+- Click an empty area of the list or the filter bar to clear the selection on all three tabs.
+- In the details panel, choose **HTTPS** or **HTTP** under **Open printer page** to open the management page in your browser.
 - Search by name, brand, location or IP address and export the filtered list to CSV.
 
 The [user guide](docs/guide.md) covers keyboard shortcuts, SNMP settings and data from the
@@ -38,20 +38,20 @@ The [user guide](docs/guide.md) covers keyboard shortcuts, SNMP settings and dat
 ## Installation
 
 **Linux** — Download the package for your distribution and run the install command in the download folder.
-Your package manager installs Python, Qt and the other dependencies. Start PrinterPenguin from the applications
-menu or run `printerpenguin`.
+Your package manager installs Python, Qt and the other dependencies. Start PrinterPenguin from **Office**
+in the KDE application menu or run `printerpenguin`.
 
-| Distribution | Download 0.2.0 | Install | Uninstall |
+| Distribution | Download 0.2.1 | Install | Uninstall |
 | --- | --- | --- | --- |
-| Arch Linux | [Arch package](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.2.0/printerpenguin-0.2.0-1-any.pkg.tar.zst) | `sudo pacman -U ./printerpenguin-0.2.0-1-any.pkg.tar.zst` | `sudo pacman -R printerpenguin` |
-| Debian 13 and Ubuntu 26.04 | [DEB](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.2.0/printerpenguin_0.2.0-1_all.deb) | `sudo apt install ./printerpenguin_0.2.0-1_all.deb` | `sudo apt remove printerpenguin` |
-| Fedora | [RPM](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.2.0/printerpenguin-0.2.0-1.noarch.rpm) | `sudo dnf install ./printerpenguin-0.2.0-1.noarch.rpm` | `sudo dnf remove printerpenguin` |
+| Arch Linux | [Arch package](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.2.1/printerpenguin-0.2.1-1-any.pkg.tar.zst) | `sudo pacman -U ./printerpenguin-0.2.1-1-any.pkg.tar.zst` | `sudo pacman -R printerpenguin` |
+| Debian 13 and Ubuntu 26.04 | [DEB](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.2.1/printerpenguin_0.2.1-1_all.deb) | `sudo apt install ./printerpenguin_0.2.1-1_all.deb` | `sudo apt remove printerpenguin` |
+| Fedora | [RPM](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.2.1/printerpenguin-0.2.1-1.noarch.rpm) | `sudo dnf install ./printerpenguin-0.2.1-1.noarch.rpm` | `sudo dnf remove printerpenguin` |
 
 Ubuntu requires the *universe* repository. You can also [run from source](docs/source.md).
 
-**Windows 10 and 11 (64-bit)** — Run the [installer](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.2.0/printerpenguin-0.2.0-windows-x64-setup.exe).
+**Windows 10 and 11 (64-bit)** — Run the [installer](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.2.1/printerpenguin-0.2.1-windows-x64-setup.exe).
 It installs for your account by default. Uninstall from **Settings → Apps**.
-For a portable copy, extract the entire [ZIP file](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.2.0/printerpenguin-0.2.0-windows-x64.zip)
+For a portable copy, extract the entire [ZIP file](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.2.1/printerpenguin-0.2.1-windows-x64.zip)
 and open `PrinterPenguin.exe`. Both downloads include Python and Qt. The Windows files are unsigned.
 
 Use `--demo` to try the app with fictional printers and no network traffic.
@@ -61,6 +61,10 @@ Printers that don’t respond to Bonjour, SNMP or IPP may be missing. Check the 
 read community in **Settings**.
 
 ## What’s new
+
+**[0.2.1](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.2.1)** You can clear the selection even with a single printer.
+The web buttons now have their own heading in the details panel. Black ink stays black in dark mode.
+In KDE, look for PrinterPenguin under **Office**.
 
 **[0.2.0](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.2.0)** Select a row to see printer details without opening your browser.
 Switch between English and Dutch in **Settings**. PrinterPenguin remembers your choice.

@@ -5,12 +5,12 @@ from dataclasses import replace
 from datetime import datetime
 import traceback
 
-from PySide6.QtCore import Qt, QThread, QTimer, QSize, QUrl, Signal, QProcess, QSettings
+from PySide6.QtCore import Qt, QEvent, QThread, QTimer, QSize, QUrl, Signal, QProcess, QSettings
 from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QDockWidget, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
     QMainWindow, QMenu, QMessageBox, QProgressBar, QStackedWidget, QTabWidget, QToolBar,
-    QVBoxLayout, QWidget,
+    QToolButton, QVBoxLayout, QWidget,
 )
 
 from . import discovery
@@ -143,7 +143,8 @@ class Window(QMainWindow):
             self.messages.append(msg)
             layout.addWidget(stack)
             self.tabs.addTab(page, icon(symbol), text)
-            view.selectionUpdated.connect(self.selection)
+            view.itemSelectionChanged.connect(self.selection)
+            view.viewport().installEventFilter(self)
             view.openRequested.connect(self.open_page)
             view.customContextMenuRequested.connect(lambda pt, v=view: self.context(v, pt))
         self.filterbar = QWidget()
@@ -151,6 +152,9 @@ class Window(QMainWindow):
         filters.setContentsMargins(6, 5, 6, 5)
         filters.addWidget(self.search, 1)
         filters.addWidget(self.filter)
+        self.filter_widgets = (self.filterbar, self.search, self.filter, *self.search.findChildren(QToolButton))
+        for widget in self.filter_widgets:
+            widget.installEventFilter(self)
         self.tabs.widget(0).layout().insertWidget(0, self.filterbar)
         self.tabs.currentChanged.connect(self.switch_tab)
         self.search.textChanged.connect(self.render)
@@ -180,6 +184,7 @@ class Window(QMainWindow):
         self.cancel = action("media-playback-stop", "Stoppen", self.stop, "Esc")
         self.auto = action("chronometer", "Automatisch scannen", self.schedule, "Ctrl+R", True)
         self.visit = action("internet-web-browser", "Printerpagina openen", self.open_current, "Ctrl+O")
+        self.addAction(self.visit)
         self.export = action("document-export", "Exporteren…", self.save, "Ctrl+Shift+S")
         self.configure = action("configure", "Instellingen…", self.settings, "Ctrl+,")
         self.read_networks = action("network-connect", "Netwerken vernieuwen", self.reload_and_scan)
@@ -193,7 +198,7 @@ class Window(QMainWindow):
             return item
 
         file = menu("&Bestand")
-        file.addActions([self.visit, self.export])
+        file.addAction(self.export)
         file.addSeparator()
         file.addAction(action("application-exit", "Afsluiten", self.close, "Ctrl+Q"))
         view = menu("Beel&d")
@@ -219,7 +224,7 @@ class Window(QMainWindow):
         toolbar.addSeparator()
         toolbar.addWidget(self.network)
         toolbar.addSeparator()
-        toolbar.addActions([self.visit, panel, self.export])
+        toolbar.addActions([panel, self.export])
         toolbar.addSeparator()
         toolbar.addAction(self.configure)
         config.addAction(toolbar.toggleViewAction())
@@ -381,6 +386,17 @@ class Window(QMainWindow):
             self.worker.wait()
         event.accept()
 
+    def eventFilter(self, watched, event):
+        if event.type() == QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.LeftButton:
+            table = self.views[self.tabs.currentIndex()]
+            blank = watched is table.viewport() and not table.itemAt(event.position().toPoint())
+            if blank or watched in self.filter_widgets:
+                for view in self.views:
+                    view.deselect()
+                if blank:
+                    return True
+        return super().eventFilter(watched, event)
+
     def switch_tab(self, index):
         self.tabs.widget(index).layout().insertWidget(0, self.filterbar)
         self.filterbar.show()
@@ -419,12 +435,12 @@ class Window(QMainWindow):
         for i, view in enumerate(self.views):
             view.setSortingEnabled(True)
             n = view.topLevelItemCount()
-            if n:
+            if n and view.auto_select:
                 row = next((view.topLevelItem(j) for j in range(n)
                             if view.topLevelItem(j).ip == selected[i]), view.topLevelItem(0))
                 view.setCurrentItem(row)
-                view.verticalScrollBar().setValue(scroll[i][0])
-                view.horizontalScrollBar().setValue(scroll[i][1])
+            view.verticalScrollBar().setValue(scroll[i][0])
+            view.horizontalScrollBar().setValue(scroll[i][1])
             view.blockSignals(False)
             view.setUpdatesEnabled(True)
             self.stacks[i].setCurrentIndex(0 if n else 1)
