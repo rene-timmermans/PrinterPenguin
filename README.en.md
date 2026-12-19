@@ -34,31 +34,24 @@ The [Dutch user guide](docs/handleiding.md) covers keyboard shortcuts, SNMP sett
 
 ## Installation
 
-PrinterPenguin runs on Linux with KDE Plasma. The interface is currently in Dutch.
-You need Python 3.11 or later, PySide6 and the `ip` command from iproute2.
+**Linux** — Download the package for your distribution and run the install command in the download folder.
+Your package manager installs Python, Qt and the other dependencies. Start PrinterPenguin from the applications
+menu or run `printerpenguin`.
 
-1. [Download the ZIP file](https://github.com/rene-timmermans/PrinterPenguin/archive/refs/heads/main.zip)
-   and extract it to a folder you want to keep.
-2. Open a terminal in the extracted folder containing `install.py`.
-3. Run `python3 install.py`, then open **PrinterPenguin** from the applications menu.
+| Distribution | Download 0.1.0 | Install | Uninstall |
+| --- | --- | --- | --- |
+| Arch Linux | [Arch package](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.1.0/printerpenguin-0.1.0-1-any.pkg.tar.zst) | `sudo pacman -U ./printerpenguin-0.1.0-1-any.pkg.tar.zst` | `sudo pacman -R printerpenguin` |
+| Debian 13 and Ubuntu 26.04 | [DEB](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.1.0/printerpenguin_0.1.0-1_all.deb) | `sudo apt install ./printerpenguin_0.1.0-1_all.deb` | `sudo apt remove printerpenguin` |
+| Fedora | [RPM](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.1.0/printerpenguin-0.1.0-1.noarch.rpm) | `sudo dnf install ./printerpenguin-0.1.0-1.noarch.rpm` | `sudo dnf remove printerpenguin` |
 
-The launcher points to the extracted folder and uses the Python environment that created it.
-Creating the launcher requires no administrator privileges.
+Ubuntu requires the *universe* repository. You can also [run from source](docs/source.md).
 
-| Task | Command in the application folder |
-| --- | --- |
-| Try fictional printers without network traffic | `sh printerpenguin.sh --demo` |
-| Run without creating a menu entry | `sh printerpenguin.sh` |
-| Remove the menu entry | `python3 install.py --remove` |
+**Windows 10 and 11 (64-bit)** — Run the [installer](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.1.0/printerpenguin-0.1.0-windows-x64-setup.exe).
+It installs for your account by default. Uninstall from **Settings → Apps**.
+For a portable copy, extract the entire [ZIP file](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.1.0/printerpenguin-0.1.0-windows-x64.zip)
+and open `PrinterPenguin.exe`. Both downloads include Python and Qt. The Windows files are unsigned.
 
-**Missing PySide6?** If you have Python’s `venv` and `pip` modules, you can install PySide6 in the application folder.
-
-```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python3 -m pip install "PySide6>=6.6,<7"
-python3 install.py
-```
+The interface is in Dutch. Use `--demo` to try the app with fictional printers and no network traffic.
 
 PrinterPenguin scans the local IPv4 network at startup. Use it on a trusted network you are authorised to manage.
 Printers that don’t respond to Bonjour, SNMP or IPP may be missing. Check the network range, SNMP version and
@@ -66,7 +59,7 @@ read community in **Instellingen**.
 
 ## What’s new
 
-**0.1.0** The first version brings printers, supplies and alerts together in one window.
+**[0.1.0](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.1.0)** The first version brings printers, supplies and alerts together in one window.
 Open a printer’s management page from the list or save the overview as CSV.
 
 ## License

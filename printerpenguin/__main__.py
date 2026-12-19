@@ -26,7 +26,7 @@ def application():
     if QStandardPaths.locate(QStandardPaths.StandardLocation.ApplicationsLocation,
                              "PrinterPenguin.desktop"):
         app.setDesktopFileName("PrinterPenguin")
-    if not QIcon.themeName():
+    if sys.platform != "win32" and not QIcon.themeName():
         QIcon.setThemeSearchPaths(QIcon.themeSearchPaths() + ["/usr/share/icons"])
         QIcon.setThemeName("breeze")
     if app.style().objectName().lower() == "fusion" and "Breeze" in QStyleFactory.keys():
@@ -37,9 +37,13 @@ def application():
 
 def main():
     parser = argparse.ArgumentParser(description="Overzicht van lokale netwerkprinters")
+    parser.add_argument("--selftest", action="store_true", help="Controleer de installatie zonder printers te benaderen")
     parser.add_argument("--demo", action="store_true", help="Toon voorbeeldgegevens zonder netwerkverkeer")
     options = parser.parse_args()
     app = application()
+    if options.selftest:
+        from .selftest import check_installation
+        return check_installation(app)
     if options.demo:
         from .demo import examples
         window = Window(examples())

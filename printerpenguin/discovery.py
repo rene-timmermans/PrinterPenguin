@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from ipaddress import IPv4Network, IPv4Interface, IPv4Address
 import json
 import subprocess
+import sys
 
 from . import bonjour, ipp, mib
 from .model import Printer
@@ -32,7 +33,35 @@ class Network:
         return net
 
 
+def windows_interfaces():
+    """Use Qt's native adapter information without shelling out to ipconfig."""
+    from PySide6.QtNetwork import QAbstractSocket, QNetworkInterface
+
+    flags = QNetworkInterface.InterfaceFlag
+    found = []
+    for device in QNetworkInterface.allInterfaces():
+        state = device.flags()
+        if (not state & flags.IsUp or not state & flags.IsRunning or state & flags.IsLoopBack):
+            continue
+        for entry in device.addressEntries():
+            ip = entry.ip()
+            if ip.protocol() != QAbstractSocket.NetworkLayerProtocol.IPv4Protocol:
+                continue
+            prefix = entry.prefixLength()
+            if not 0 <= prefix < 32:
+                continue
+            address = IPv4Address(ip.toIPv4Address())
+            lan = IPv4Network((address, prefix), strict=False)
+            if any(lan.subnet_of(n) for n in LOCAL):
+                name = device.humanReadableName() or device.name()
+                found.append(Network(name, str(address), lan))
+    return sorted(found, key=lambda n: n.lan.is_link_local)
+
+
 def interfaces():
+    if sys.platform == "win32":
+        return windows_interfaces()
+
     def ip(*args):
         return json.loads(subprocess.check_output(["ip", "-j", "-4", *args],
                                                   stderr=subprocess.DEVNULL, timeout=2))

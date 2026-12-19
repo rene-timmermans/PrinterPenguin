@@ -1,0 +1,165 @@
+name: PrinterPenguin bouw en publicatie
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publiceer alle geteste pakketten als GitHub-release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: printerpenguin-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  QT_QPA_PLATFORM: offscreen
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.archive.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bronarchief maken
+        id: archive
+        run: |
+          version=$(python3 -c 'from printerpenguin import __version__;print(__version__)')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test -s "docs/releases/$version.md"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          git archive --format=tar.gz --prefix="printerpenguin-$version/" --output="printerpenguin-$version.tar.gz" HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source
+          path: printerpenguin-*.tar.gz
+          if-no-files-found: error
+
+  linux:
+    needs: source
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { family: debian, image: 'debian:trixie' }
+          - { family: fedora, image: 'fedora:latest' }
+          - { family: arch, image: 'archlinux:latest' }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: source }
+      - name: Testen en pakket bouwen
+        env:
+          VERSION: ${{ needs.source.outputs.version }}
+          FAMILY: ${{ matrix.family }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          tar xzf "printerpenguin-$VERSION.tar.gz"
+          docker run --rm -e QT_QPA_PLATFORM -e PYTHONDONTWRITEBYTECODE \
+            -v "$PWD:/workspace" -w /workspace "$IMAGE" \
+            sh "printerpenguin-$VERSION/packaging/build-linux.sh" "$FAMILY" "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.family }}
+          path: packages/*
+          if-no-files-found: error
+
+  installed:
+    needs: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { family: debian, image: 'debian:trixie' }
+          - { family: debian, image: 'ubuntu:26.04' }
+          - { family: debian, image: 'ubuntu:rolling' }
+          - { family: fedora, image: 'fedora:latest' }
+          - { family: arch, image: 'archlinux:latest' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.family }}
+          path: packages
+      - name: Installeren, starten en verwijderen in een schone container
+        env:
+          FAMILY: ${{ matrix.family }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          docker run --rm -e QT_QPA_PLATFORM -v "$PWD/packages:/packages:ro" \
+            -v "$PWD/packaging/test-linux.sh:/test-linux.sh:ro" \
+            -w /packages "$IMAGE" sh /test-linux.sh "$FAMILY"
+
+  windows:
+    needs: source
+    runs-on: windows-2022
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ needs.source.outputs.version }}
+      PYTHONUTF8: '1'
+      QT_QPA_PLATFORM: windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          architecture: x64
+      - name: Windows-buildomgeving
+        run: python -m pip install PySide6-Essentials==6.11.1 PyInstaller==6.22.3
+      - name: Tests op Windows
+        run: python -m unittest discover -s tests -v
+      - name: Zelfstandige app en draagbare ZIP maken
+        run: python packaging/windows/build.py
+      - name: Installer maken
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc /Qp "/DAppVersion=$env:VERSION" packaging\windows\printerpenguin.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Installeren, starten, verwijderen en draagbare ZIP testen
+        run: .\packaging\windows\test.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            dist/*-windows-x64-setup.exe
+            dist/*-windows-x64.zip
+          if-no-files-found: error
+
+  publish:
+    needs: [source, installed, windows]
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Controleer bestanden en publiceer de geteste pakketten
+        env:
+          VERSION: ${{ needs.source.outputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd dist
+          base=printerpenguin-$VERSION
+          files=("$base.tar.gz" "$base-1-any.pkg.tar.zst" "printerpenguin_${VERSION}-1_all.deb"
+                 "$base-1.noarch.rpm" "$base-windows-x64-setup.exe" "$base-windows-x64.zip")
+          for file in "${files[@]}"; do test -s "$file"; done
+          sha256sum "${files[@]}" > SHA256SUMS
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v$VERSION bestaat al." >&2
+            exit 1
+          fi
+          gh release create "v$VERSION" "${files[@]}" SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "PrinterPenguin $VERSION" --notes-file "../docs/releases/$VERSION.md"

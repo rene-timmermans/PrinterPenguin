@@ -4,7 +4,7 @@ from ipaddress import IPv4Address
 from PySide6.QtCore import Qt, QRectF, QSize, Signal
 from PySide6.QtGui import QIcon, QPainter, QColor, QPalette, QFont
 from PySide6.QtWidgets import (
-    QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGridLayout,
+    QAbstractItemView, QApplication, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGridLayout,
     QHBoxLayout, QLabel, QLineEdit, QProgressBar, QPushButton, QScrollArea, QSizePolicy,
     QSpinBox, QStyledItemDelegate, QStyle, QStyleOptionViewItem, QTreeWidget, QTreeWidgetItem,
     QVBoxLayout, QWidget,
@@ -12,7 +12,34 @@ from PySide6.QtWidgets import (
 
 from .model import COLORS
 
-icon = QIcon.fromTheme
+
+def icon(name):
+    themed = QIcon.fromTheme(name)
+    if not themed.isNull():
+        return themed
+    if name in ("printer", "help-about"):
+        return QApplication.windowIcon()
+    # Windows and minimal Linux desktops may not have a freedesktop icon theme.
+    sp = QStyle.StandardPixmap
+    fallback = {
+        "view-refresh": sp.SP_BrowserReload,
+        "media-playback-stop": sp.SP_MediaStop,
+        "internet-web-browser": sp.SP_DriveNetIcon,
+        "external-link": sp.SP_ArrowForward,
+        "view-split-top-bottom": sp.SP_FileDialogDetailedView,
+        "document-export": sp.SP_DialogSaveButton,
+        "data-success": sp.SP_DialogApplyButton,
+        "data-information": sp.SP_MessageBoxInformation,
+        "data-warning": sp.SP_MessageBoxWarning,
+        "dialog-warning": sp.SP_MessageBoxWarning,
+        "data-error": sp.SP_MessageBoxCritical,
+        "network-disconnect": sp.SP_DialogCancelButton,
+        "help-contents": sp.SP_DialogHelpButton,
+        "application-exit": sp.SP_DialogCloseButton,
+    }
+    return QApplication.style().standardIcon(fallback[name]) if name in fallback else themed
+
+
 LEVEL_ICONS = ["data-information", "data-warning", "data-error"]
 LEVEL_NAMES = ["Informatie", "Waarschuwing", "Storing"]
 

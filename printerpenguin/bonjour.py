@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from ipaddress import IPv4Address
 import socket
 import struct
+import sys
 import time
 
 from .model import clean
@@ -86,9 +87,9 @@ def listener(local):
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind(("", 5353) if sys.platform == "win32" else (group, 5353))
         sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
                         socket.inet_aton(group) + socket.inet_aton(local))
-        sock.bind((group, 5353))
         return sock, True
     except OSError:
         # A local mDNS daemon may already own this port. Request unicast replies instead.

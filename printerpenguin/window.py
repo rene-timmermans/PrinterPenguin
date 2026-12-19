@@ -1,5 +1,6 @@
 import asyncio
 import csv
+import sys
 from dataclasses import replace
 from datetime import datetime
 import traceback
@@ -406,7 +407,7 @@ class Window(QMainWindow):
             return
         url = f"{protocol}://{p.ip}/" if protocol in p.web else p.url
         launched = QDesktopServices.openUrl(QUrl(url))
-        if not launched:
+        if not launched and sys.platform != "win32":
             launched, _ = QProcess.startDetached("xdg-open", [url])
         if not launched:
             self.statusBar().showMessage("Kon de standaardbrowser niet openen.")

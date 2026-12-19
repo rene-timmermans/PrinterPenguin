@@ -34,31 +34,25 @@ De [handleiding](docs/handleiding.md) beschrijft de sneltoetsen, SNMP-instelling
 
 ## Installeren
 
-PrinterPenguin is een Nederlandstalige toepassing voor Linux en KDE Plasma. Je hebt Python 3.11 of nieuwer,
-PySide6 en het commando `ip` uit iproute2 nodig.
+**Linux** — Download het pakket voor jouw distributie en voer het installatiecommando uit in de downloadmap.
+De pakketbeheerder installeert Python, Qt en de andere benodigde onderdelen. Start PrinterPenguin daarna via
+het toepassingenmenu of met `printerpenguin`.
 
-1. [Download PrinterPenguin als zipbestand](https://github.com/rene-timmermans/PrinterPenguin/archive/refs/heads/main.zip)
-   en pak het uit in een map die je wilt bewaren.
-2. Open een terminal in de uitgepakte map waarin `install.py` staat.
-3. Voer `python3 install.py` uit. Open daarna **PrinterPenguin** via het toepassingenmenu.
+| Distributie | Download 0.1.0 | Installeren | Verwijderen |
+| --- | --- | --- | --- |
+| Arch Linux | [Arch-pakket](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.1.0/printerpenguin-0.1.0-1-any.pkg.tar.zst) | `sudo pacman -U ./printerpenguin-0.1.0-1-any.pkg.tar.zst` | `sudo pacman -R printerpenguin` |
+| Debian 13 en Ubuntu 26.04 | [DEB](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.1.0/printerpenguin_0.1.0-1_all.deb) | `sudo apt install ./printerpenguin_0.1.0-1_all.deb` | `sudo apt remove printerpenguin` |
+| Fedora | [RPM](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.1.0/printerpenguin-0.1.0-1.noarch.rpm) | `sudo dnf install ./printerpenguin-0.1.0-1.noarch.rpm` | `sudo dnf remove printerpenguin` |
 
-De starter verwijst naar de uitgepakte map en gebruikt de Python-omgeving waarmee je hem hebt aangemaakt.
-Je hebt hiervoor geen beheerdersrechten nodig.
+Op Ubuntu is de pakketbron *universe* nodig. Je kunt PrinterPenguin ook
+[vanuit de broncode starten](docs/broncode.md).
 
-| Wil je… | Voer dan uit in de programmamap |
-| --- | --- |
-| Eerst kijken met fictieve printers, zonder netwerkverkeer | `sh printerpenguin.sh --demo` |
-| Meteen starten zonder menustarter | `sh printerpenguin.sh` |
-| De menustarter verwijderen | `python3 install.py --remove` |
+**Windows 10 en 11 (64-bit)** — Start het [installatieprogramma](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.1.0/printerpenguin-0.1.0-windows-x64-setup.exe).
+Standaard installeer je PrinterPenguin voor je eigen account. Verwijderen kan via **Instellingen → Apps**.
+Voor gebruik zonder installatie pak je de [draagbare ZIP](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.1.0/printerpenguin-0.1.0-windows-x64.zip)
+volledig uit en open je `PrinterPenguin.exe`. Python en Qt zijn inbegrepen. De Windows-bestanden zijn niet digitaal ondertekend.
 
-**Ontbreekt PySide6?** Met de Python-modules `venv` en `pip` kun je het in de programmamap installeren.
-
-```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python3 -m pip install "PySide6>=6.6,<7"
-python3 install.py
-```
+De interface is Nederlandstalig. Gebruik `--demo` om de app te bekijken met fictieve printers, zonder netwerkverkeer.
 
 Bij de eerste start scant de app het lokale IPv4-netwerk. Gebruik de app op een vertrouwd netwerk dat je mag beheren.
 Printers die niet antwoorden op Bonjour, SNMP of IPP kunnen ontbreken. Kijk dan bij **Instellingen** en controleer
@@ -66,7 +60,7 @@ het netwerkbereik, de SNMP-versie en de leescommunity.
 
 ## Wat er nieuw is
 
-**0.1.0** De eerste versie brengt de printerlijst, verbruiksartikelen en meldingen samen in één venster.
+**[0.1.0](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.1.0)** De eerste versie brengt de printerlijst, verbruiksartikelen en meldingen samen in één venster.
 Je kunt vanuit de lijst de beheerpagina openen en het overzicht als CSV bewaren.
 
 ## Licentie

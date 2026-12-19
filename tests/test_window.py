@@ -1,5 +1,6 @@
 import asyncio
 import csv
+import sys
 from ipaddress import IPv4Network
 from pathlib import Path
 import tempfile
@@ -139,6 +140,7 @@ class WindowTests(unittest.TestCase):
         w.tabs.setCurrentIndex(1)
         self.assertEqual(w.views[1].topLevelItemCount(), 17)
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux browser fallback")
     def test_browser_fallback(self):
         with patch("printerpenguin.window.QDesktopServices.openUrl", return_value=False), \
                 patch("printerpenguin.window.QProcess.startDetached", return_value=(True, 123)) as launch:
