@@ -20,6 +20,7 @@ COLORS = {
     "Magenta": ("#d63384", "magenta"),
     "Geel": ("#eab912", "yellow", "geel", "gelb", "jaune", "giallo", "amarillo"),
     "Grijs": ("#86919b", "grey", "gray", "grijs"),
+    "Rood": ("#d10716", "red", "rood", "rot", "rouge", "rosso", "rojo"),
 }
 
 
@@ -40,6 +41,10 @@ class Supply:
     maximum: int | None = 100
     unit: int = 19
     waste: bool = False
+
+    def __post_init__(self):
+        if self.kind == "Afvalinkt" and self.label.casefold() in ("mc", "maintenance cartridge"):
+            self.label = "Onderhoudscartridge (MC)"
 
     @property
     def percent(self):

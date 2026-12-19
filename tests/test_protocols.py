@@ -167,6 +167,50 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         reader.feed_eof()
         self.assertEqual(await ipp.response_body(reader), b"abcd")
 
+    async def test_ipp_after_unsolicited_continue(self):
+        # The G600 sends the interim response even when Expect wasn't requested.
+        body = (b"\x01\x01\0\0\0\0\0\1\x04\x23\x00\x0dprinter-state"
+                b"\x00\x04\x00\x00\x00\x03\x03")
+        reader = asyncio.StreamReader()
+        reader.feed_data(b"HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\n"
+                         b"Transfer-Encoding: chunked\r\nConnection: Keep-Alive\r\n"
+                         b"Content-Type: application/ipp\r\n\r\n"
+                         + b"%x\r\n" % len(body) + body + b"\r\n0\r\n\r\n")
+        self.assertEqual(ipp.parse_ipp(await ipp.response_body(reader)), {"printer-state": [3]})
+
+    async def test_continue_does_not_bypass_final_response_checks(self):
+        for status in (b"403 Forbidden", b"200 OK"):
+            reader = asyncio.StreamReader()
+            mime = b"application/ipp" if status.startswith(b"403") else b"text/html"
+            reader.feed_data(b"HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 " + status +
+                             b"\r\nContent-Type: " + mime + b"\r\nContent-Length: 3\r\n\r\nabc")
+            reader.feed_eof()
+            self.assertEqual(await ipp.response_body(reader), b"")
+
+    def test_six_inks_and_maintenance_cartridge(self):
+        attrs = {
+            "printer-state": [3],
+            "marker-names": ["Gray", "Black(BK)", "Red", "Cyan", "Magenta", "Yellow", "MC"],
+            "marker-types": ["ink-cartridge"] * 6 + ["waste-ink"],
+            "marker-colors": ["#808080", "#000000", "#D10716", "#00CFFF", "#F200FF", "#FFDA00", "#008080"],
+            "marker-levels": [100, 92, 83, 74, 65, 56, 10],
+        }
+        p = Printer("192.0.2.9")
+        ipp.merge(p, attrs)
+        self.assertEqual(p.status, "Gereed")
+        self.assertEqual([s.color for s in p.inks], ["Grijs", "Zwart", "Rood", "Cyaan", "Magenta", "Geel"])
+        self.assertEqual([s.percent for s in p.inks], [100, 92, 83, 74, 65, 56])
+        mc = p.supplies[-1]
+        self.assertEqual((mc.kind, mc.label, mc.reading), ("Afvalinkt", "Onderhoudscartridge (MC)", "90% vrij"))
+        # SNMPv1 reports the tanks in a different order with unknown levels.
+        rows = {(1, i): {5: 5, 6: name, 9: -2} for i, name in enumerate(
+            ("Gray", "Canon Red Ink Tank", "Black", "Cyan", "Magenta", "Yellow"))}
+        rows[1, 6] = {4: 4, 5: 8, 6: "Maintenance Cartridge", 9: -2}
+        p = Printer("192.0.2.9", supplies=list(mib.read_supplies(rows, {})))
+        ipp.merge(p, attrs)
+        self.assertEqual([s.percent for s in p.supplies], [100, 83, 92, 74, 65, 56, 90])
+        self.assertEqual(p.supplies[-1].label, mc.label)
+
     def test_partial_ink_information(self):
         p = Printer("192.0.2.9")
         p.supplies = [Supply("K", "Inkt", "Zwart", 36), Supply("M", "Inkt", "Magenta", -2)]

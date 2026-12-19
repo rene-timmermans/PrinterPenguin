@@ -75,7 +75,12 @@ def parse_ipp(body):
 
 
 async def response_body(reader):
-    headers = (await reader.readuntil(b"\r\n\r\n")).lower()
+    # Some printers (including Canon G600) send 100 Continue even without
+    # an Expect header. Only the final response describes the IPP body.
+    for _ in range(5):
+        headers = (await reader.readuntil(b"\r\n\r\n")).lower()
+        if not re.match(rb"http/1\.[01] 100\b", headers):
+            break
     if not re.match(rb"http/1\.[01] 200\b", headers):
         return b""
     if b"application/ipp" not in headers:
@@ -193,7 +198,8 @@ def merge(p, attrs, secure=False):
                 "ink-cartridge": "Inkt", "opc": "Drum", "waste-toner": "Afvaltoner",
                 "waste-ink": "Afvalinkt"}.get(kind, kind or "Cartridge")
         color = {"#000000": "Zwart", "#00ffff": "Cyaan", "#ff00ff": "Magenta",
-                 "#ffff00": "Geel"}.get(clean(item("marker-colors", i)).lower(), color_name(label))
+                 "#ffff00": "Geel", "#808080": "Grijs", "#ff0000": "Rood",
+                 "#d10716": "Rood"}.get(clean(item("marker-colors", i)).lower(), color_name(label))
         waste = kind.startswith("Afval")
         if waste and 0 <= level <= 100:
             level = 100 - level

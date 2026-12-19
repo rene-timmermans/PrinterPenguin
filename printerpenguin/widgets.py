@@ -106,7 +106,14 @@ class Meter(QProgressBar):
 
 
 class InkDelegate(QStyledItemDelegate):
-    """Keep the text for accessibility, draw up to four readings in the list."""
+    """Keep the text for accessibility, wrap photo inks onto a second line."""
+    def sizeHint(self, option, index):
+        size = super().sizeHint(option, index)
+        readings = index.data(Qt.ItemDataRole.UserRole)
+        if readings and len(readings) > 4:
+            size.setHeight(2 * option.fontMetrics.height() + 10)
+        return size
+
     def paint(self, painter, option, index):
         readings = index.data(Qt.ItemDataRole.UserRole)
         if not readings:
@@ -121,14 +128,20 @@ class InkDelegate(QStyledItemDelegate):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         selected = opt.state & QStyle.StateFlag.State_Selected
         text = opt.palette.highlightedText() if selected else opt.palette.text()
-        step = opt.fontMetrics.horizontalAdvance("100%") + 23
+        lines = 2 if len(readings) > 4 else 1
+        columns = (len(readings) + lines - 1) // lines
+        height = opt.rect.height() // lines
+        step = min(opt.fontMetrics.horizontalAdvance("100%") + (37 if lines > 1 else 23),
+                   opt.rect.width() // columns)
         for i, (color, value) in enumerate(readings):
-            x = opt.rect.left() + 6 + step * i
+            line, column = divmod(i, columns)
+            x = opt.rect.left() + 6 + step * column
+            y = opt.rect.top() + height * line
             painter.setBrush(QColor(COLORS[color][0]))
             painter.setPen(opt.palette.base().color())
-            painter.drawEllipse(QRectF(x, opt.rect.center().y() - 5, 11, 11))
+            painter.drawEllipse(QRectF(x, y + (height - 11) / 2, 11, 11))
             painter.setPen(text.color())
-            painter.drawText(x+14, opt.rect.top(), step-14, opt.rect.height(),
+            painter.drawText(x+14, y, step-14, height,
                              Qt.AlignmentFlag.AlignVCenter, value)
         painter.restore()
 
@@ -229,7 +242,7 @@ def add_rows(views, p):
     minimum = min((s.percent for s in p.inks if s.percent is not None), default=-1)
     row = Row(p, [p.name, p.status, p.brand, p.model, p.ip, ink_text(p), web,
                   summary(p)], {4: addr, 5: minimum})
-    if not p.missing and 0 < len(p.inks) <= 4 and all(
+    if not p.missing and 0 < len(p.inks) <= 8 and all(
             s.color in COLORS and s.percent is not None for s in p.inks):
         row.setData(5, Qt.ItemDataRole.UserRole, [(s.color, s.reading) for s in p.inks])
     row.setIcon(1, status_icon(p))
@@ -329,26 +342,42 @@ class Details(QScrollArea):
         levels = QGridLayout()
         levels.setHorizontalSpacing(10)
         levels.setVerticalSpacing(6)
-        levels.setColumnStretch(1, 1)
         levels.setAlignment(Qt.AlignmentFlag.AlignVCenter)
-        supplies = p.inks or p.supplies
-        heading = plain(("Toner en inkt" if p.inks else "Verbruiksartikelen")
+        inks = p.inks
+        supplies = inks or p.supplies
+        waste = [s for s in p.supplies if s.waste] if inks else []
+        # Two groups of inks leave room for the maintenance cartridge below.
+        split = len(inks) > 4
+        rows = (len(inks) + 1) // 2 if split else len(supplies)
+        columns = 6 if split else 3
+        levels.setColumnStretch(1, 1)
+        if split:
+            levels.setColumnStretch(4, 1)
+        heading = plain(("Toner en inkt" if inks and not waste else "Verbruiksartikelen")
                         + ("  ·  Laatste meting" if p.missing else ""))
         header_font = QFont(heading.font())
         header_font.setBold(True)
         heading.setFont(header_font)
-        levels.addWidget(heading, 0, 0, 1, 3)
+        levels.addWidget(heading, 0, 0, 1, columns)
         if not supplies:
             levels.addWidget(plain("Geen niveaus gemeld"), 1, 0, 1, 3)
-        for i, s in enumerate(supplies, 1):
-            levels.addWidget(plain(s.color or s.label), i, 0)
+        for i, s in enumerate(supplies):
+            group, row = divmod(i, rows)
+            col = 3 * group
+            levels.addWidget(plain(s.color or s.label), row + 1, col)
             if s.percent is not None:
-                levels.addWidget(Meter(s), i, 1)
-            levels.addWidget(plain(s.reading), i, 2, Qt.AlignmentFlag.AlignRight)
+                levels.addWidget(Meter(s), row + 1, col + 1)
+            levels.addWidget(plain(s.reading), row + 1, col + 2, Qt.AlignmentFlag.AlignRight)
+        for row, s in enumerate(waste, rows + 1):
+            span = 3 if split else 1
+            levels.addWidget(plain(s.label), row, 0, 1, span)
+            if s.percent is not None:
+                levels.addWidget(Meter(s), row, span, 1, columns - span - 1)
+            levels.addWidget(plain(s.reading), row, columns - 1, Qt.AlignmentFlag.AlignRight)
         if p.alerts and not p.missing:
             message = plain(p.alerts[0][1])
             message.setWordWrap(True)
-            levels.addWidget(message, len(supplies)+2, 0, 1, 3)
+            levels.addWidget(message, rows + len(waste) + 1, 0, 1, columns)
         layout.addLayout(levels, 4)
         self.setWidget(panel)
 

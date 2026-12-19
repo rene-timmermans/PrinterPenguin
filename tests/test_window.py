@@ -1,5 +1,6 @@
 import asyncio
 import csv
+from dataclasses import replace
 import sys
 from ipaddress import IPv4Network
 from pathlib import Path
@@ -11,14 +12,15 @@ from unittest.mock import patch
 from PySide6.QtCore import Qt, QPoint, QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QDialogButtonBox
+from PySide6.QtWidgets import QDialogButtonBox, QLabel
 
 from printerpenguin import discovery, __version__
 from printerpenguin.__main__ import application
 from printerpenguin.about import AboutDialog, WEBSITE
 from printerpenguin.demo import examples
+from printerpenguin.model import Supply
 from printerpenguin.window import Window, export_csv
-from printerpenguin.widgets import Settings
+from printerpenguin.widgets import Meter, Settings
 
 
 async def fake_scan(network, scope, community, version, found, progress, previous):
@@ -182,6 +184,24 @@ class WindowTests(unittest.TestCase):
         dialog.scope.setText("192.168.10.3")
         dialog.validate()
         self.assertEqual(dialog.result(), 1)
+
+    def test_six_ink_overview_and_waste_meter(self):
+        p = self.w.current
+        extra = [Supply("Gray", "Inkt", "Grijs", 100), Supply("Red", "Inkt", "Rood", 80),
+                 Supply("MC", "Afvalinkt", "", 90, waste=True)]
+        self.w.printers[p.ip] = replace(p, supplies=p.supplies + extra)
+        self.w.render()
+        self.app.processEvents()
+        table = self.w.views[0]
+        row = table.currentItem()
+        self.assertEqual(len(row.data(5, Qt.ItemDataRole.UserRole)), 6)
+        self.assertIn("Rood 80%", row.text(5))
+        self.assertNotIn("90% vrij", row.text(5))
+        self.assertGreaterEqual(table.visualItemRect(row).height(), 2 * table.fontMetrics().height())
+        details = self.w.details.widget()
+        self.assertEqual(len(details.findChildren(Meter)), 7)
+        labels = {label.text() for label in details.findChildren(QLabel)}
+        self.assertTrue({"Grijs", "Rood", "Onderhoudscartridge (MC)", "90% vrij"} <= labels)
 
     def test_csv(self):
         p = self.w.current
