@@ -83,10 +83,11 @@ In the manual, use **Contents**, **Previous** and **Next** to navigate between t
 ## Network and discovery
 
 Choose a Wi-Fi or Ethernet connection in the toolbar. Scanning starts automatically. Use PrinterPenguin
-only on trusted networks you are authorised to manage. Discovery is limited to directly connected private
-IPv4 and link-local networks. For networks larger than 4096 addresses the default is the local /24.
-In **Settings** you can enter a single address or a subnet of up to 4096 addresses on the selected network.
-Leave the range blank to use the default.
+only on trusted networks you are authorised to manage. Automatic discovery is limited to directly connected
+private IPv4 and link-local networks. For networks larger than 4096 addresses the default is the local /24.
+In **Settings** you can enter a single address or a subnet of up to 4096 addresses, on the selected network
+or in another private network (10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16) behind a router. Bonjour and WSD
+do not cross a router, so routed ranges are checked with SNMP and IPP only. Leave the range blank to use the default.
 
 1. [mDNS](https://www.rfc-editor.org/rfc/rfc6762.html) on UDP 5353 looks for IPP, IPPS, LPD and data stream
    printer services. This step is skipped when checking a single address.

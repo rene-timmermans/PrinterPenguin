@@ -8,7 +8,8 @@ import sys
 from . import bonjour, ipp, mib, multifunction
 from .model import Printer
 
-LOCAL = tuple(map(IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16")))
+PRIVATE = tuple(map(IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
+LOCAL = PRIVATE + (IPv4Network("169.254.0.0/16"),)
 
 
 @dataclass(frozen=True)
@@ -26,8 +27,12 @@ class Network:
             net = IPv4Network(custom.strip(), strict=False)
         except ValueError:
             raise ValueError(translate("Vul een IPv4-adres of subnet in, bijvoorbeeld 192.168.1.0/24.")) from None
-        if not net.subnet_of(self.lan) or net.prefixlen < 20:
-            raise ValueError(translate("Kies maximaal 4096 adressen binnen {}.").format(self.lan))
+        # Routed private subnets are allowed: SNMP and IPP are unicast, only the
+        # multicast discovery stays limited to the directly connected network.
+        allowed = net.subnet_of(self.lan) or any(net.subnet_of(n) for n in PRIVATE)
+        if not allowed or net.prefixlen < 20:
+            raise ValueError(translate("Kies maximaal 4096 adressen binnen {} of een ander privé IPv4-netwerk.")
+                             .format(self.lan))
         if net.prefixlen == 32 and net.network_address == IPv4Address(self.local):
             raise ValueError(translate("Kies het IP-adres van de printer."))
         return net
@@ -117,7 +122,7 @@ async def scan(network, scope, community, version, on_printer, on_progress, prev
     addresses = {str(ip) for ip in scope.hosts() if str(ip) != network.local}
     on_progress(0, len(addresses))
     hints, wsd = {}, set()
-    if scope.num_addresses > 1:
+    if scope.num_addresses > 1 and scope.subnet_of(network.lan):
         hints, wsd = await asyncio.gather(bonjour.discover(network.local, scope),
                                          multifunction.discover(network.local, scope))
     ordered = sorted(addresses, key=lambda ip: (ip not in hints and ip not in previous and ip not in wsd,
