@@ -1,6 +1,8 @@
 import asyncio
 from ipaddress import IPv4Network
 import struct
+import sys
+import types
 import unittest
 from unittest.mock import patch, AsyncMock
 
@@ -145,10 +147,72 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(str(net.scope("192.168.10.1")), "192.168.10.1/32")
         self.assertEqual(str(net.scope("10.0.108.1")), "10.0.108.1/32")
         self.assertEqual(str(net.scope("172.20.4.0/22")), "172.20.4.0/22")
+        self.assertEqual(str(net.scope(" 10.0.108.0/24, 192.168.3.20;10.0.108.0/24 ")),
+                         "10.0.108.0/24, 192.168.3.20/32")
+        self.assertIn("192.168.3.20", net.scope("10.0.108.0/24,192.168.3.20"))
+        self.assertEqual(len(net.scope("10.0.108.0/24 10.0.108.0/25").hosts()), 254)
+        self.assertFalse(net.scope("10.0.108.1, 10.0.108.2").is_range)
         for invalid in ("192.168.3.6", "192.168.0.0/16", "10.0.0.0/16", "169.254.1.1", "8.8.8.8",
-                        "172.32.0.0/24", "0.0.0.0/0", "example.org"):
+                        "172.32.0.0/24", "0.0.0.0/0", "example.org", "10.0.108.0/24, 8.8.8.8",
+                        "10.1.0.0/20, 10.2.0.0/24"):
             with self.assertRaises(ValueError):
                 net.scope(invalid)
+
+    def test_queue_hosts_from_cups(self):
+        out = ("device for Kyocera: socket://10.0.108.1\n"
+               "device for Label: socket://172.17.169.195:9100\n"
+               "device for Office: ipps://printer.example.com:631/ipp/print\n"
+               "device for Local: dnssd://Office%20Printer._ipp._tcp.local/\n"
+               "device for PDF: cups-pdf:/\n")
+        with patch.object(sys, "platform", "linux"), \
+                patch.object(discovery.subprocess, "check_output", return_value=out):
+            self.assertEqual(discovery.queue_hosts(),
+                             {"10.0.108.1", "172.17.169.195", "printer.example.com"})
+        with patch.object(sys, "platform", "linux"), \
+                patch.object(discovery.subprocess, "check_output", side_effect=FileNotFoundError):
+            self.assertEqual(discovery.queue_hosts(), set())
+
+    def test_queue_hosts_from_windows_registry(self):
+        ports = {"IP_10.0.108.1": {"HostName": "10.0.108.1"}, "Office": {"IPAddress": "printer.example.com"},
+                 "Empty": {"HostName": ""}}
+        reg = types.SimpleNamespace(HKEY_LOCAL_MACHINE="HKLM")
+
+        class Key:
+            def __init__(self, name):
+                self.name = name
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+        def open_key(parent, name):
+            if parent == "HKLM":
+                return Key(None)
+            return Key(name)
+
+        def query_value(key, name):
+            if name not in ports[key.name]:
+                raise OSError
+            return ports[key.name][name], 1
+        reg.OpenKey = open_key
+        reg.QueryInfoKey = lambda key: (len(ports), 0, 0)
+        reg.EnumKey = lambda key, i: list(ports)[i]
+        reg.QueryValueEx = query_value
+        with patch.object(sys, "platform", "win32"), patch.dict(sys.modules, {"winreg": reg}):
+            self.assertEqual(discovery.queue_hosts(), {"10.0.108.1", "printer.example.com"})
+
+    async def test_known_printers_filtered(self):
+        net = discovery.Network("eth0", "10.0.103.82", IPv4Network("10.0.103.0/24"))
+        hosts = {"10.0.108.1", "10.0.103.5", "10.0.103.82", "8.8.8.8", "printer.example.com", "office.local"}
+        loop = asyncio.get_running_loop()
+        lookup = AsyncMock(return_value=[(2, 1, 6, "", ("172.20.1.9", 0))])
+        with patch.object(discovery, "queue_hosts", return_value=hosts), \
+                patch.object(loop, "getaddrinfo", lookup):
+            found = await discovery.known_printers(net, net.scope())
+        self.assertEqual(found, {"10.0.108.1", "172.20.1.9"})
+        lookup.assert_awaited_once()
 
     def test_dns_compression_and_loops(self):
         query = bonjour.question("_ipp")
@@ -252,7 +316,8 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         net = discovery.Network("eth0", "192.168.3.1", IPv4Network("192.168.3.0/30"))
         hints = {"192.168.3.2": bonjour.Hint("Office")}
         found, progress = [], []
-        with patch.object(bonjour, "discover", AsyncMock(return_value=hints)), \
+        with patch.object(discovery, "known_printers", AsyncMock(return_value=set())), \
+                patch.object(bonjour, "discover", AsyncMock(return_value=hints)), \
                 patch.object(multifunction, "discover", AsyncMock(return_value=set())), \
                 patch.object(mib, "probe", AsyncMock(return_value=None)), \
                 patch.object(ipp, "query", AsyncMock(return_value=({}, False))), \
@@ -265,7 +330,8 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
     async def test_routed_scan_skips_multicast(self):
         net = discovery.Network("eth0", "10.0.103.82", IPv4Network("10.0.103.0/24"))
         scope = net.scope("10.0.108.0/30")
-        with patch.object(bonjour, "discover", AsyncMock()) as mdns, \
+        with patch.object(discovery, "known_printers", AsyncMock(return_value=set())), \
+                patch.object(bonjour, "discover", AsyncMock()) as mdns, \
                 patch.object(multifunction, "discover", AsyncMock()) as wsd, \
                 patch.object(mib, "probe", AsyncMock(return_value=None)), \
                 patch.object(ipp, "query", AsyncMock(return_value=({}, False))) as query:
@@ -273,6 +339,21 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         mdns.assert_not_called()
         wsd.assert_not_called()
         self.assertEqual(sorted(c.args[0] for c in query.call_args_list), ["10.0.108.1", "10.0.108.2"])
+
+    async def test_scan_adds_known_printers_to_ranges_only(self):
+        net = discovery.Network("eth0", "10.0.103.1", IPv4Network("10.0.103.0/30"))
+        progress = []
+        with patch.object(discovery, "known_printers", AsyncMock(return_value={"10.0.108.1"})) as known, \
+                patch.object(bonjour, "discover", AsyncMock(return_value={})), \
+                patch.object(multifunction, "discover", AsyncMock(return_value=set())), \
+                patch.object(mib, "probe", AsyncMock(return_value=None)), \
+                patch.object(ipp, "query", AsyncMock(return_value=({}, False))) as query:
+            await discovery.scan(net, net.scope(), "public", 1, lambda p: None, lambda *a: progress.append(a))
+            self.assertEqual(query.call_args_list[0].args[0], "10.0.108.1")
+            self.assertEqual(progress[0], (0, 2))
+            known.reset_mock()
+            await discovery.scan(net, net.scope("10.0.103.2"), "public", 1, lambda p: None, lambda *a: None)
+            known.assert_not_called()
 
     async def test_web_only_on_printers(self):
         with patch.object(multifunction, "scanner", AsyncMock()), \

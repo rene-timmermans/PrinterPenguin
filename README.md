@@ -15,7 +15,7 @@ naast elkaar zien. Klik op een rij om de details van die printer te bekijken.
 
 **Printers vinden**
 - Zoek via wifi of ethernet naar printers met Bonjour, WSD, SNMP en IPP. Je hoeft ze vooraf niet op je computer te installeren.
-- Kies een netwerk, een kleiner subnet of één IP-adres. Laat de lijst automatisch verversen of scan opnieuw met **F5**.
+- Kies een netwerk, een of meer subnetten of losse IP-adressen, ook achter een router. Printers uit de printerwachtrijen van het systeem komen automatisch mee. Laat de lijst automatisch verversen of scan opnieuw met **F5**.
 - Bekijk merk, model, IP-adres, locatie, serienummer en tellerstand voor zover de printer die doorgeeft.
 
 **Inkt, toner en meldingen**

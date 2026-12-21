@@ -442,7 +442,7 @@ class Settings(QDialog):
         net = parent.network.currentData()
         self.scope = QLineEdit(parent.custom)
         self.scope.setPlaceholderText(str(net.scope()) if net else t("Actief lokaal netwerk"))
-        form.addRow(t("IPv4-adres of subnet"), self.scope)
+        form.addRow(t("IPv4-adressen of subnetten"), self.scope)
         self.version = QComboBox()
         self.version.addItems(["SNMPv1", "SNMPv2c", t("Uit")])
         self.version.setCurrentIndex(parent.version)
@@ -458,9 +458,10 @@ class Settings(QDialog):
         self.interval.setSuffix(" min")
         self.interval.setValue(parent.minutes)
         form.addRow(t("Automatische scan elke"), self.interval)
-        note = plain(t("Laat het bereik leeg voor het gekozen netwerk. De community blijft "
-                       "alleen in het geheugen. SNMPv1 en v2c versturen die als leesbare tekst. "
-                       "Gebruik alleen een leescommunity op een vertrouwd netwerk."))
+        note = plain(t("Laat het bereik leeg voor het gekozen netwerk. Scheid meerdere bereiken met een "
+                       "komma. Printers uit de printerwachtrijen van het systeem worden ook gecontroleerd. "
+                       "De community blijft alleen in het geheugen. SNMPv1 en v2c versturen die als "
+                       "leesbare tekst. Gebruik alleen een leescommunity op een vertrouwd netwerk."))
         note.setWordWrap(True)
         layout.addWidget(note)
 

@@ -11,7 +11,7 @@ from .discovery import interfaces, scan
 def main():
     parser = argparse.ArgumentParser(description="Toon gevonden netwerkprinters als JSON.")
     parser.add_argument("--interface", help="Netwerkkaart, standaard de actieve verbinding")
-    parser.add_argument("--bereik", default="", help="IPv4-adres of lokaal subnet")
+    parser.add_argument("--bereik", default="", help="Een of meer IPv4-adressen of privésubnetten, gescheiden door komma's")
     parser.add_argument("--v1", action="store_true", help="SNMPv1 gebruiken")
     args = parser.parse_args()
     network = next((net for net in interfaces() if not args.interface or net.device == args.interface), None)

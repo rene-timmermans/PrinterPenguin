@@ -18,7 +18,7 @@ network side by side. Select a row to see the printer’s details.
 
 **Find printers**
 - Discover printers over Wi-Fi or Ethernet using Bonjour, WSD, SNMP and IPP. You don’t need to install them on your computer first.
-- Choose a network, a smaller subnet or one IP address. Refresh automatically or press **F5** for a new scan.
+- Choose a network, one or more subnets or single IP addresses, also behind a router. Printers from the system’s print queues are included automatically. Refresh automatically or press **F5** for a new scan.
 - Check the make, model, IP address, location, serial number and print count when the printer reports them.
 
 **Ink, toner and alerts**

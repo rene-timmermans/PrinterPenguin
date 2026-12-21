@@ -2,14 +2,46 @@ import asyncio
 from dataclasses import dataclass
 from ipaddress import IPv4Network, IPv4Interface, IPv4Address
 import json
+import os
+import re
+import socket
 import subprocess
 import sys
+from urllib.parse import urlsplit
 
 from . import bonjour, ipp, mib, multifunction
 from .model import Printer
 
 PRIVATE = tuple(map(IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
 LOCAL = PRIVATE + (IPv4Network("169.254.0.0/16"),)
+MAX_ADDRESSES = 4096
+
+
+@dataclass(frozen=True)
+class Scope:
+    """One or more IPv4 ranges that are scanned together."""
+    networks: tuple
+
+    def __str__(self):
+        return ", ".join(map(str, self.networks))
+
+    def __contains__(self, address):
+        return any(IPv4Address(address) in net for net in self.networks)
+
+    @property
+    def num_addresses(self):
+        return sum(net.num_addresses for net in self.networks)
+
+    def hosts(self):
+        return sorted({ip for net in self.networks for ip in net.hosts()})
+
+    @property
+    def is_range(self):
+        """False when only single addresses were entered."""
+        return any(net.num_addresses > 1 for net in self.networks)
+
+    def touches(self, other):
+        return any(net.subnet_of(other) for net in self.networks)
 
 
 @dataclass(frozen=True)
@@ -19,12 +51,22 @@ class Network:
     lan: IPv4Network
 
     def scope(self, custom="", translate=str):
-        if not custom:
+        if not custom.strip():
             if self.lan.prefixlen < 20:
-                return IPv4Network(f"{self.local}/24", strict=False)
-            return self.lan
+                return Scope((IPv4Network(f"{self.local}/24", strict=False),))
+            return Scope((self.lan,))
+        networks = []
+        for part in re.split(r"[\s,;]+", custom.strip()):
+            if part:
+                networks.append(self.range(part, translate))
+        networks = tuple(dict.fromkeys(networks))
+        if Scope(networks).num_addresses > MAX_ADDRESSES:
+            raise ValueError(translate("Kies in totaal maximaal 4096 adressen."))
+        return Scope(networks)
+
+    def range(self, text, translate=str):
         try:
-            net = IPv4Network(custom.strip(), strict=False)
+            net = IPv4Network(text, strict=False)
         except ValueError:
             raise ValueError(translate("Vul een IPv4-adres of subnet in, bijvoorbeeld 192.168.1.0/24.")) from None
         # Routed private subnets are allowed: SNMP and IPP are unicast, only the
@@ -36,6 +78,78 @@ class Network:
         if net.prefixlen == 32 and net.network_address == IPv4Address(self.local):
             raise ValueError(translate("Kies het IP-adres van de printer."))
         return net
+
+    def accepts(self, address):
+        """True for a printer queue address that may be added to a scan."""
+        ip = IPv4Address(address)
+        return str(ip) != self.local and (ip in self.lan or any(ip in n for n in PRIVATE))
+
+
+def queue_hosts():
+    """Host names and addresses of the printer queues the system already knows."""
+    if sys.platform == "win32":
+        return windows_queue_hosts()
+    try:
+        out = subprocess.check_output(["lpstat", "-v"], stderr=subprocess.DEVNULL, timeout=3,
+                                      env={**os.environ, "LC_ALL": "C"}, text=True)
+    except (OSError, subprocess.SubprocessError, UnicodeDecodeError):
+        return set()
+    hosts = set()
+    for line in out.splitlines():
+        _, _, uri = line.partition(": ")
+        try:
+            parts = urlsplit(uri.strip())
+            host = parts.hostname
+        except ValueError:
+            continue
+        # dnssd:// holds a Bonjour service name, not a host.
+        if host and parts.scheme not in ("dnssd", "mdns"):
+            hosts.add(host)
+    return hosts
+
+
+def windows_queue_hosts():
+    """Read Standard TCP/IP printer ports from the registry instead of running PowerShell."""
+    import winreg
+    key = r"SYSTEM\CurrentControlSet\Control\Print\Monitors\Standard TCP/IP Port\Ports"
+    hosts = set()
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key) as ports:
+            for i in range(winreg.QueryInfoKey(ports)[0]):
+                with winreg.OpenKey(ports, winreg.EnumKey(ports, i)) as port:
+                    for name in ("HostName", "IPAddress"):
+                        try:
+                            value = winreg.QueryValueEx(port, name)[0]
+                        except OSError:
+                            continue
+                        if isinstance(value, str) and value.strip():
+                            hosts.add(value.strip())
+    except OSError:
+        pass
+    return hosts
+
+
+async def known_printers(network, scope):
+    """IPv4 addresses of system printer queues outside the scope, within private networks."""
+    loop = asyncio.get_running_loop()
+    hosts = await loop.run_in_executor(None, queue_hosts)
+    found, names = set(), []
+    for host in hosts:
+        try:
+            found.add(str(IPv4Address(host)))
+        except ValueError:
+            # Bonjour already covers .local names on the selected network.
+            if not host.lower().endswith(".local"):
+                names.append(host)
+
+    async def resolve(name):
+        try:
+            info = await asyncio.wait_for(loop.getaddrinfo(name, None, family=socket.AF_INET), 1.5)
+            found.update(entry[4][0] for entry in info)
+        except (OSError, asyncio.TimeoutError, UnicodeError):
+            pass
+    await asyncio.gather(*(resolve(n) for n in names))
+    return {ip for ip in found if network.accepts(ip) and ip not in scope}
 
 
 def windows_interfaces():
@@ -117,16 +231,22 @@ async def inspect(ip, community, version, hint, language="nl", wsd=False):
 
 
 async def scan(network, scope, community, version, on_printer, on_progress, previous=(), language="nl"):
-    if scope != network.scope(str(scope)):
-        raise ValueError("Ongeldig netwerk")
+    try:
+        scope = network.scope(str(scope))
+    except ValueError:
+        raise ValueError("Ongeldig netwerk") from None
     addresses = {str(ip) for ip in scope.hosts() if str(ip) != network.local}
+    hints, wsd, known = {}, set(), set()
+    if scope.is_range:
+        # Ranges also include the printers the system already prints to.
+        known = await known_printers(network, scope)
+        addresses |= known
     on_progress(0, len(addresses))
-    hints, wsd = {}, set()
-    if scope.num_addresses > 1 and scope.subnet_of(network.lan):
+    if scope.is_range and scope.touches(network.lan):
         hints, wsd = await asyncio.gather(bonjour.discover(network.local, scope),
                                          multifunction.discover(network.local, scope))
-    ordered = sorted(addresses, key=lambda ip: (ip not in hints and ip not in previous and ip not in wsd,
-                                               IPv4Address(ip)))
+    likely = hints.keys() | set(previous) | wsd | known
+    ordered = sorted(addresses, key=lambda ip: (ip not in likely, IPv4Address(ip)))
     pending = iter(ordered)
     done = 0
 
