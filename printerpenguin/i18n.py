@@ -155,7 +155,8 @@ EN = {
     "Toepassen": "Apply",
     "Vul de leescommunity in of zet SNMP uit.": "Enter the read community or turn off SNMP.",
     "Vul een IPv4-adres of subnet in, bijvoorbeeld 192.168.1.0/24.": "Enter an IPv4 address or subnet, such as 192.168.1.0/24.",
-    "Kies maximaal 4096 adressen binnen {}.": "Choose up to 4096 addresses within {}.",
+    "Kies maximaal 4096 adressen binnen {} of een ander privé IPv4-netwerk.":
+        "Choose up to 4096 addresses within {} or another private IPv4 network.",
     "Kies het IP-adres van de printer.": "Choose the printer’s IP address.",
     "Ongeldig netwerk": "Invalid network",
     # Device status and known IPP / SNMP alerts

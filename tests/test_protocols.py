@@ -143,7 +143,10 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         net = discovery.Network("eth0", "192.168.3.6", IPv4Network("192.168.0.0/16"))
         self.assertEqual(str(net.scope()), "192.168.3.0/24")
         self.assertEqual(str(net.scope("192.168.10.1")), "192.168.10.1/32")
-        for invalid in ("192.168.3.6", "192.168.0.0/16", "10.0.0.1", "0.0.0.0/0", "example.org"):
+        self.assertEqual(str(net.scope("10.0.108.1")), "10.0.108.1/32")
+        self.assertEqual(str(net.scope("172.20.4.0/22")), "172.20.4.0/22")
+        for invalid in ("192.168.3.6", "192.168.0.0/16", "10.0.0.0/16", "169.254.1.1", "8.8.8.8",
+                        "172.32.0.0/24", "0.0.0.0/0", "example.org"):
             with self.assertRaises(ValueError):
                 net.scope(invalid)
 
@@ -258,6 +261,18 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([p.name for p in found], ["Office"])
         self.assertFalse(found[0].url)
         self.assertEqual(progress, [(0, 1), (1, 1)])
+
+    async def test_routed_scan_skips_multicast(self):
+        net = discovery.Network("eth0", "10.0.103.82", IPv4Network("10.0.103.0/24"))
+        scope = net.scope("10.0.108.0/30")
+        with patch.object(bonjour, "discover", AsyncMock()) as mdns, \
+                patch.object(multifunction, "discover", AsyncMock()) as wsd, \
+                patch.object(mib, "probe", AsyncMock(return_value=None)), \
+                patch.object(ipp, "query", AsyncMock(return_value=({}, False))) as query:
+            await discovery.scan(net, scope, "public", 1, lambda p: None, lambda *a: None)
+        mdns.assert_not_called()
+        wsd.assert_not_called()
+        self.assertEqual(sorted(c.args[0] for c in query.call_args_list), ["10.0.108.1", "10.0.108.2"])
 
     async def test_web_only_on_printers(self):
         with patch.object(multifunction, "scanner", AsyncMock()), \
