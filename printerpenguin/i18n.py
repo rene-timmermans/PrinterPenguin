@@ -143,13 +143,17 @@ EN = {
     "PrinterPenguin instellen": "PrinterPenguin settings",
     "Taal / Language": "Language / Taal",
     "Actief lokaal netwerk": "Active local network",
-    "IPv4-adres of subnet": "IPv4 address or subnet",
+    "IPv4-adressen of subnetten": "IPv4 addresses or subnets",
     "Uit": "Off",
     "Leescommunity": "Read community",
     "Automatische scan elke": "Auto scan every",
-    "Laat het bereik leeg voor het gekozen netwerk. De community blijft alleen in het geheugen. "
+    "Laat het bereik leeg voor het gekozen netwerk. Scheid meerdere bereiken met een komma. "
+    "Printers uit de printerwachtrijen van het systeem worden ook gecontroleerd. "
+    "De community blijft alleen in het geheugen. "
     "SNMPv1 en v2c versturen die als leesbare tekst. Gebruik alleen een leescommunity op een vertrouwd netwerk.":
-        "Leave the range blank to scan the selected network. The community is kept in memory only. "
+        "Leave the range blank to scan the selected network. Separate multiple ranges with a comma. "
+        "Printers from the system’s print queues are checked as well. "
+        "The community is kept in memory only. "
         "SNMPv1 and v2c send it in plain text. Use a read-only community on a trusted network.",
     "Annuleren": "Cancel",
     "Toepassen": "Apply",
@@ -157,6 +161,7 @@ EN = {
     "Vul een IPv4-adres of subnet in, bijvoorbeeld 192.168.1.0/24.": "Enter an IPv4 address or subnet, such as 192.168.1.0/24.",
     "Kies maximaal 4096 adressen binnen {} of een ander privé IPv4-netwerk.":
         "Choose up to 4096 addresses within {} or another private IPv4 network.",
+    "Kies in totaal maximaal 4096 adressen.": "Choose up to 4096 addresses in total.",
     "Kies het IP-adres van de printer.": "Choose the printer’s IP address.",
     "Ongeldig netwerk": "Invalid network",
     # Device status and known IPP / SNMP alerts
