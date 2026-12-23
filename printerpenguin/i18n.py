@@ -183,7 +183,9 @@ EN = {
     "IPv4-adressen of subnetten": "IPv4 addresses or subnets",
     "Uit": "Off",
     "Leescommunity": "Read community",
-    "Automatische scan elke": "Auto scan every",
+    "Automatische scan elke": "Auto scan every", "Scannen bij het starten": "Scan at startup",
+    "Nog niet gescand": "Not scanned yet",
+    "Kies een netwerk en druk op F5 om te scannen.": "Choose a network and press F5 to scan.",
     "Laat het bereik leeg voor het gekozen netwerk. Scheid meerdere bereiken met een komma. "
     "Printers uit de printerwachtrijen van het systeem worden ook gecontroleerd. "
     "De community blijft alleen in het geheugen. "

@@ -91,6 +91,8 @@ class Window(QMainWindow):
         self.worker = None
         self.custom = ""
         self.minutes, self.version, self.community = 2, 1, "public"
+        self.scan_at_start = self.preferences.value("scan_at_start", True, type=bool)
+        self.started = False
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self.start)
@@ -118,7 +120,11 @@ class Window(QMainWindow):
             self.reload_networks()
             self.network.currentIndexChanged.connect(self.network_changed)
             self.busy(False)
-            QTimer.singleShot(0, self.start)
+            if self.scan_at_start:
+                QTimer.singleShot(0, self.start)
+            else:
+                self.show_status("Nog niet gescand")
+                self.render()
 
     def build_views(self):
         self.views = tables()
@@ -312,6 +318,10 @@ class Window(QMainWindow):
         if self.demo:
             return
         new = dialog.scope.text().strip()
+        if dialog.scan_at_start.isChecked() != self.scan_at_start:
+            self.scan_at_start = dialog.scan_at_start.isChecked()
+            self.preferences.setValue("scan_at_start", self.scan_at_start)
+            self.preferences.sync()
         settings = (new, dialog.community.text(), dialog.version.currentIndex(), dialog.interval.value())
         if settings != (self.custom, self.community, self.version, self.minutes):
             if self.custom != new:
@@ -332,6 +342,7 @@ class Window(QMainWindow):
         if self.demo or self.worker:
             return
         self.timer.stop()
+        self.started = True
         self.reload_networks()
         net = self.network.currentData()
         if not net:
@@ -466,6 +477,8 @@ class Window(QMainWindow):
                     message = "Printers zoeken…"
                 elif not self.network.currentData() and not self.demo:
                     message = "Verbind met je lokale netwerk en druk op F5 om te scannen."
+                elif not self.started and not self.demo:
+                    message = "Kies een netwerk en druk op F5 om te scannen."
                 else:
                     message = ("Geen printers gevonden.\nControleer het gekozen netwerk en de "
                                "SNMP-instellingen of vul het IP-adres van de printer in.")

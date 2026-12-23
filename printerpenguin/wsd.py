@@ -244,7 +244,7 @@ async def read(ip, endpoint, device):
     for hosted in find(device.metadata, "Hosted"):
         address = text(hosted, "Address")
         # A service without its own URL is reached through the device.
-        target = own_url(ip, address) if urlsplit(address).scheme in ("http", "https") else url
+        target = own_url(ip, address) if address.lower().startswith(("http:", "https:")) else url
         for kind in text(hosted, "Types").split():
             if target:
                 services.setdefault(kind.rpartition(":")[2], (target, address))

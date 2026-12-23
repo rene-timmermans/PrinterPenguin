@@ -94,7 +94,8 @@ In the manual, use **Contents**, **Previous** and **Next** to navigate between t
 
 ## Network and discovery
 
-Choose a Wi-Fi or Ethernet connection in the toolbar. Scanning starts automatically. Use PrinterPenguin
+Choose a Wi-Fi or Ethernet connection in the toolbar. Scanning starts automatically. Turn off
+**Scan at startup** in **Settings** if you want to choose a network first. Use PrinterPenguin
 only on trusted networks you are authorised to manage. Automatic discovery is limited to directly connected
 private IPv4 and link-local networks. For networks larger than 4096 addresses the default is the local /24.
 In **Settings** you can enter one or more addresses or subnets, separated by commas, up to 4096 addresses

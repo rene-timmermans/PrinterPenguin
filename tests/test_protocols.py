@@ -1,4 +1,6 @@
 import asyncio
+import contextlib
+import io
 from ipaddress import IPv4Network
 import struct
 import sys
@@ -327,6 +329,29 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([p.name for p in found], ["Office"])
         self.assertFalse(found[0].url)
         self.assertEqual(progress, [(0, 1), (1, 1)])
+
+    async def test_one_failing_device_does_not_stop_the_scan(self):
+        net = discovery.Network("eth0", "10.0.103.1", IPv4Network("10.0.103.0/29"))
+        bad = {"10.0.103.3"}
+        found, progress = [], []
+
+        async def inspect(ip, *args):
+            if ip in bad:
+                raise ValueError("unexpected reply")
+            return Printer(ip)
+        with patch.object(discovery, "known_printers", AsyncMock(return_value=set())), \
+                patch.object(bonjour, "discover", AsyncMock(return_value={})), \
+                patch.object(wsd, "discover", AsyncMock(return_value={})), \
+                patch.object(discovery, "inspect", inspect), \
+                contextlib.redirect_stderr(io.StringIO()) as log:
+            await discovery.scan(net, net.scope(), "public", 1, found.append, lambda *a: progress.append(a))
+            self.assertEqual([p.ip for p in found], ["10.0.103.2", "10.0.103.4", "10.0.103.5", "10.0.103.6"])
+            self.assertEqual(progress[-1], (5, 5))
+            self.assertIn("10.0.103.3", log.getvalue())
+            # The same error everywhere is not the fault of one device.
+            bad.update(f"10.0.103.{n}" for n in range(2, 7))
+            with self.assertRaisesRegex(ValueError, "unexpected reply"):
+                await discovery.scan(net, net.scope(), "public", 1, found.append, lambda *a: None)
 
     async def test_routed_scan_skips_multicast(self):
         net = discovery.Network("eth0", "10.0.103.82", IPv4Network("10.0.103.0/24"))
