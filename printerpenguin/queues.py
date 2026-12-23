@@ -1,6 +1,7 @@
 """Commands and driver selection for adding a printer to CUPS."""
 from dataclasses import dataclass
 import os
+import posixpath
 import re
 import shutil
 from urllib.parse import urlsplit
@@ -92,7 +93,7 @@ def install_command(p, name, driver="", ppd="", location=""):
         raise ValueError("Invalid queue")
     if driver == DRIVERLESS and not ipp_uri(p):
         raise ValueError("Driverless printing needs IPP")
-    if driver.startswith("-") or ppd and not os.path.isabs(ppd):
+    if driver.startswith("-") or ppd and not posixpath.isabs(ppd):
         raise ValueError("Invalid driver")
     description = " ".join(filter(None, (p.brand, p.model))) or p.name
     command = ["-p", name, "-E", "-v", device_uri(p), *(("-P", ppd) if ppd else ("-m", driver)), "-D", description]
