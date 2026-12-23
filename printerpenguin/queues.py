@@ -1,9 +1,11 @@
-"""Commands and driver selection for adding a printer to CUPS."""
+"""Printer queues of the system: how they connect, and adding one to CUPS."""
 from dataclasses import dataclass
 import os
 import posixpath
 import re
 import shutil
+import subprocess
+import sys
 from urllib.parse import urlsplit
 
 DRIVERLESS, RAW = "everywhere", "raw"
@@ -54,6 +56,75 @@ def parse_queues(output):
         if match:
             found[match[1]] = match[2]
     return found
+
+
+def queue_uri(name):
+    """Connection of an installed queue as a URI, or an empty string if unknown."""
+    if sys.platform == "win32":
+        return windows_queue_uri(name)
+    try:
+        out = subprocess.check_output(["lpstat", "-v"], stderr=subprocess.DEVNULL, timeout=3,
+                                      env={**os.environ, "LC_ALL": "C"}, text=True)
+    except (OSError, subprocess.SubprocessError, UnicodeDecodeError):
+        return ""
+    # Qt adds the name of a saved set of options after a slash.
+    return parse_queues(out).get(name.partition("/")[0], "")
+
+
+def windows_queue_uri(name):
+    import winreg
+    root = "SYSTEM\\CurrentControlSet\\Control\\Print\\"
+
+    def read(key, *names):
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, root + key) as opened:
+                for item in names:
+                    try:
+                        value = winreg.QueryValueEx(opened, item)[0]
+                    except OSError:
+                        continue
+                    if value:
+                        return value
+        except OSError:
+            pass
+        return ""
+    if name.startswith("\\\\"):
+        return "smb://" + name[2:].replace("\\", "/")
+    port = str(read(f"Printers\\{name}", "Port"))
+    if port.lower().startswith(("http://", "https://")):
+        return "ipp" + port[4:]  # An Internet port speaks IPP.
+    for prefix in ("WSD", "USB"):
+        if port.upper().startswith(prefix):
+            return prefix.lower() + ":"
+    key = f"Monitors\\Standard TCP/IP Port\\Ports\\{port}"
+    host = read(key, "HostName", "IPAddress") if port else ""
+    if not host:
+        return ""
+    if read(key, "Protocol") == 2:
+        return f"lpd://{host}"
+    return f"socket://{host}:{read(key, 'PortNumber') or 9100}"
+
+
+def protocol(uri):
+    """Readable protocol and address. Never includes a user name or password."""
+    try:
+        url = urlsplit(uri)
+        host, port = url.hostname or "", url.port
+    except ValueError:
+        return ""
+    if url.scheme in ("dnssd", "mdns"):
+        for service, name in (("_ipps.", "IPPS (TLS)"), ("_ipp.", "IPP"), ("_pdl-datastream.", "RAW"),
+                              ("_printer.", "LPD")):
+            if service in uri:
+                return f"{name} · Bonjour"
+        return "Bonjour"
+    known = {"ipp": ("IPP", 631), "ipps": ("IPPS (TLS)", 631), "socket": ("RAW", 9100), "lpd": ("LPD", 515),
+             "smb": ("SMB", None)}
+    if url.scheme not in known:
+        return url.scheme.upper()
+    name, default = known[url.scheme]
+    port = port or default
+    return " · ".join(filter(None, (name, f"{host}:{port}" if host and port else host)))
 
 
 def queues_for(p, queues):

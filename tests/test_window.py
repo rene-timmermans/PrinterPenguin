@@ -14,7 +14,7 @@ from PySide6.QtGui import QAction, QColor, QPalette
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialogButtonBox, QLabel, QPushButton
 
-from printerpenguin import discovery, __version__
+from printerpenguin import discovery, testpage, __version__
 from printerpenguin.__main__ import application
 from printerpenguin.about import AboutDialog, WEBSITE
 from printerpenguin.demo import examples
@@ -211,6 +211,23 @@ class WindowTests(unittest.TestCase):
                 patch("printerpenguin.testpage.SendJob") as send:
             dialog.direct()
             send.assert_not_called()
+        # The sheet names the driver and protocol of the queue chosen in the system dialog.
+        with patch.object(testpage, "QPrinter") as printer, patch.object(testpage, "QPrintDialog"), \
+                patch.object(testpage, "QPrinterInfo") as info, patch.object(testpage, "draw_page") as draw, \
+                patch.object(testpage.queues, "queue_uri", return_value="socket://192.0.2.10"):
+            info.availablePrinterNames.return_value = []
+            info.printerInfo.return_value.makeAndModel.return_value = "Office KPDL"
+            printer.return_value.printerName.return_value = "Office"
+            printer.return_value.outputFileName.return_value = ""
+            dialog.system()
+            self.assertEqual(draw.call_args.args[3:6], ("Office", "Office KPDL", "RAW · 192.0.2.10:9100"))
+            printer.return_value.outputFileName.return_value = "/tmp/x.pdf"
+            dialog.system()
+            self.assertEqual(draw.call_args.args[3:6], ("PDF", "—", "—"))
+        with patch.object(testpage, "draw_page", return_value=False) as draw:
+            direct_document(p, w.lang)
+            self.assertEqual(draw.call_args.args[3:6], (p.print_uri, "Geen, rechtstreeks verzonden",
+                                                        f"IPP {p.ipp_version[0]}.{p.ipp_version[1]}"))
         dialog.close()
         demo = Window(examples(), self.preferences)
         self.addCleanup(demo.close)

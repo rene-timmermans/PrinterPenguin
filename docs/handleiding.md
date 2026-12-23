@@ -29,7 +29,7 @@ Kies je lokale netwerk in de werkbalk. Na de eerste scan kun je met **F5** opnie
 
 Selecteer een printer en klik op **Testpagina…** of druk op **Ctrl+P**. Controleer het logo, de kleurvlakken, de grijsstappen, de fijne lijnen en de tekst. Het voorbeeld vermeldt het geselecteerde apparaat. Bij uitvoer vult de app de opdrachtgegevens in.
 
-- **Afdrukken…** opent het afdrukvenster van het systeem. Controleer de gekozen wachtrij, ook als je maar één netwerkprinter ziet. Op de afdruk staan de gekozen bestemming, het papierformaat, de afdrukstand, de renderresolutie, de kleurmodus, de dubbelzijdige instelling en het aantal exemplaren.
+- **Afdrukken…** opent het afdrukvenster van het systeem. Controleer de gekozen wachtrij, ook als je maar één netwerkprinter ziet. Op de afdruk staan de gekozen bestemming, de driver, het protocol (zoals IPP, RAW of LPD), het papierformaat, de afdrukstand, de renderresolutie, de kleurmodus, de dubbelzijdige instelling en het aantal exemplaren.
 - **Rechtstreeks afdrukken…** verschijnt bij geschikte IPP-printers die opdrachten aannemen. Leg A4-papier klaar. Controleer het adres voordat je de opdracht bevestigt. De app verstuurt één PDF of, voor printers die JPEG nodig hebben, een afbeelding op 300 dpi. De printer bepaalt de uiteindelijke afdrukinstellingen. Bij IPPS is een vertrouwd certificaat nodig. Bij IPP gaat de opdracht onversleuteld over je netwerk.
 - **PDF opslaan…** bewaart één A4-pagina. De naam en het IP-adres van de geselecteerde printer staan erop. In de demo kun je alleen het voorbeeld bekijken en de PDF bewaren.
 
