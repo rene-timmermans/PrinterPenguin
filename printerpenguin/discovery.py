@@ -217,8 +217,9 @@ async def inspect(ip, community, version, hint, language="nl", wsd=False):
         p.name = p.name or hint.name
         p.location = p.location or hint.location
         p.brand = p.brand or hint.brand
-        p.color_supported = hint.color
-        p.duplex = hint.duplex
+        # Keep what SNMP reported when the announcement leaves it out.
+        p.color_supported = p.color_supported if hint.color is None else hint.color
+        p.duplex = p.duplex if hint.duplex is None else hint.duplex
     if attrs:
         ipp.merge(p, attrs, secure)
     if hint:

@@ -393,7 +393,7 @@ class Details(QScrollArea):
         for i, s in enumerate(supplies):
             group, row = divmod(i, rows)
             col = 3 * group
-            levels.addWidget(plain(t(s.color) or t.label(s)), row + 1, col)
+            levels.addWidget(plain((t(s.color) if s in inks else "") or t.label(s)), row + 1, col)
             if s.percent is not None:
                 levels.addWidget(Meter(s, t), row + 1, col + 1)
             levels.addWidget(plain(s.format_reading(t)), row + 1, col + 2, Qt.AlignmentFlag.AlignRight)

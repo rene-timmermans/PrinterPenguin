@@ -14,6 +14,17 @@ def clean(raw):
     return " ".join(raw.replace("\0", "").split())[:240]
 
 
+def device_id(raw):
+    """Fields of an IEEE 1284 device ID, with upper case keys."""
+    if isinstance(raw, bytes):
+        raw = raw.decode("utf-8", "replace")
+    fields = {}
+    for pair in (raw if isinstance(raw, str) else "").split(";"):
+        key, _, value = pair.partition(":")
+        fields[clean(key).upper()] = clean(value)
+    return fields
+
+
 COLORS = {
     "Zwart": ("#000000", "black", "zwart", "schwarz", "noir", "nero", "negro", "bk"),
     "Cyaan": ("#009ec9", "cyan", "cyaan", "cian"),
@@ -116,7 +127,7 @@ class Printer:
 
     PROPERTY_LABELS = ("Firmware", "Opdrachten in wachtrij", "Neemt opdrachten aan",
                        "Afdrukken in kleur", "Dubbelzijdig", "Papierladen",
-                       "Resoluties", "Pagina’s/min", "Kleurenpagina’s/min", "Standaardpapier",
+                       "Resoluties", "Pagina’s/min", "Kleurenpagina’s/min", "Afdruksnelheid", "Standaardpapier",
                        "Beschikbaar papier", "Papierbronnen", "Papierformaten", "Papiersoorten",
                        "Bestandsformaten", "Printertalen",
                        "Afwerking", "Afdrukstanden", "IPP-versies", "Organisatie", "Afdeling",

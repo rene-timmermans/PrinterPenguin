@@ -5,7 +5,7 @@ import ssl
 import struct
 from urllib.parse import quote
 
-from .model import Supply, Tray, clean, color_name
+from .model import Supply, Tray, clean, device_id, color_name
 
 CORE = (
     "printer-name", "printer-info", "printer-location", "printer-make-and-model",
@@ -301,10 +301,7 @@ def merge(p, attrs, secure=False):
         return values[i] if i < len(values) else default
 
     p.sources.append("IPPS" if secure else "IPP")
-    device = {}
-    for pair in clean(item("printer-device-id")).split(";"):
-        key, _, val = pair.partition(":")
-        device[key.strip().upper()] = val.strip()
+    device = device_id(item("printer-device-id"))
     p.brand = device.get("MFG") or device.get("MANUFACTURER") or p.brand
     p.serial = (p.serial or clean(item("printer-serial-number")) or device.get("SN")
                 or device.get("SERN") or device.get("SERIALNUMBER") or "")
