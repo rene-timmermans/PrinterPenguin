@@ -1,11 +1,12 @@
 """Installing printers. Fake commands make sure that no test changes the system."""
+import contextlib
 import os
 from pathlib import Path
 import sys
 import tempfile
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication, QStyleFactory, QWidget
@@ -45,6 +46,50 @@ class QueueTests(unittest.TestCase):
                                     "device for C: dnssd://Office._ipp._tcp.local/\nother\n")
         self.assertEqual(list(found), ["A", "B", "C"])
         self.assertEqual(queues.queues_for(ipp_printer(), found), ["A"])
+
+    def test_protocol(self):
+        for uri, expected in (("socket://192.0.2.8", "RAW · 192.0.2.8:9100"), ("socket://192.0.2.8:9101", "RAW · 192.0.2.8:9101"),
+                              ("ipp://192.0.2.8/ipp/print", "IPP · 192.0.2.8:631"),
+                              ("ipps://192.0.2.8:443/ipp", "IPPS (TLS) · 192.0.2.8:443"), ("lpd://host/queue", "LPD · host:515"),
+                              ("dnssd://Office._ipps._tcp.local/?uuid=1", "IPPS (TLS) · Bonjour"),
+                              ("dnssd://Office._ipp._tcp.local/", "IPP · Bonjour"), ("smb://me:secret@server/x", "SMB · server"),
+                              ("usb://DYMO/LabelWriter?serial=1", "USB"), ("wsd:", "WSD"), ("", ""), ("ipp://[", "")):
+            self.assertEqual(queues.protocol(uri), expected, uri)
+
+    def test_queue_uri(self):
+        output = "device for Office: ipp://192.0.2.8/ipp\ndevice for Label: socket://192.0.2.9\n"
+        with patch.object(sys, "platform", "linux"), \
+                patch.object(queues.subprocess, "check_output", return_value=output) as run:
+            self.assertEqual(queues.queue_uri("Label"), "socket://192.0.2.9")
+            self.assertEqual(queues.queue_uri("Office/draft"), "ipp://192.0.2.8/ipp")
+            self.assertEqual(queues.queue_uri("Other"), "")
+            run.side_effect = FileNotFoundError
+            self.assertEqual(queues.queue_uri("Label"), "")
+
+    def test_windows_queue_uri(self):
+        root = "SYSTEM\\CurrentControlSet\\Control\\Print\\"
+        ports = root + "Monitors\\Standard TCP/IP Port\\Ports\\"
+        keys = {root + "Printers\\" + name: {"Port": port} for name, port in (
+            ("Raw", "P1"), ("Lpr", "P2"), ("Usb", "USB001"), ("Wsd", "WSD-1"), ("Web", "http://192.0.2.8:631/ipp"), ("File", "FILE:"))}
+        keys[ports + "P1"] = {"HostName": "", "IPAddress": "192.0.2.8", "PortNumber": 9100, "Protocol": 1}
+        keys[ports + "P2"] = {"HostName": "192.0.2.9", "PortNumber": 515, "Protocol": 2}
+        reg = MagicMock()
+
+        def open_key(_, path):
+            if path not in keys:
+                raise FileNotFoundError(path)
+            return contextlib.nullcontext(keys[path])
+
+        def query(key, name):
+            if name not in key:
+                raise FileNotFoundError(name)
+            return key[name], 1
+        reg.OpenKey, reg.QueryValueEx = open_key, query
+        with patch.object(sys, "platform", "win32"), patch.dict(sys.modules, {"winreg": reg}):
+            for name, uri in (("Raw", "socket://192.0.2.8:9100"), ("Lpr", "lpd://192.0.2.9"), ("Usb", "usb:"), ("Wsd", "wsd:"),
+                              ("Web", "ipp://192.0.2.8:631/ipp"), ("File", ""), ("Gone", ""),
+                              ("\\\\server\\office", "smb://server/office")):
+                self.assertEqual(queues.queue_uri(name), uri, name)
 
     def test_drivers(self):
         self.assertEqual([d.model for d in queues.matching_drivers(ipp_printer(), DRIVERS)],

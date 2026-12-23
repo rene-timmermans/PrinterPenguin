@@ -4,7 +4,9 @@
 EN = {
     "Testpagina": "Test page", "Testpagina…": "Test page…",
     "Afdrukvoorbeeld": "Print preview", "Geselecteerde printer": "Selected printer",
-    "Afdrukdoel": "Destination", "Datum en tijd": "Date and time", "Papier": "Paper",
+    "Afdrukdoel": "Destination", "Geen, rechtstreeks verzonden": "None, sent directly",
+    "Bekend na het kiezen van een wachtrij": "Known after choosing a queue",
+    "Datum en tijd": "Date and time", "Papier": "Paper",
     "Afdrukopdracht": "Print job", "Uitvoer": "Output", "Pagina’s / exemplaren": "Pages / copies",
     "Kleur en grijstinten": "Colour and greyscale", "Lijnen en tekst": "Lines and text",
     "Vectoren": "Vectors", "Staand": "Portrait", "Liggend": "Landscape", "Grijstinten": "Greyscale",

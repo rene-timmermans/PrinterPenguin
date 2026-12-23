@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QSizePolicy, QVBoxLayout,
 )
 
-from . import __version__, printjob
+from . import __version__, printjob, queues
 from .widgets import icon, plain
 
 
@@ -19,7 +19,7 @@ def job_title(t):
     return "PrinterPenguin — " + t("Testpagina")
 
 
-def draw_page(device, p, t, route, printer=None, jpeg=False):
+def draw_page(device, p, t, route, driver, protocol, printer=None, jpeg=False):
     portrait = t("Staand")
     if printer is None:
         paper = f"A4 · 210 × 297 mm · {portrait}"
@@ -40,6 +40,8 @@ def draw_page(device, p, t, route, printer=None, jpeg=False):
         ("Geselecteerde printer", f"{p.name} · {p.ip}"),
         ("Model", " ".join(filter(None, (p.brand, p.model))) or "—"),
         ("Afdrukdoel", route),
+        ("Driver", driver),
+        ("Protocol", protocol),
         ("Document", job_title(t)),
         ("Datum en tijd", datetime.now().astimezone().strftime("%Y-%m-%d   %H:%M:%S   %z")),
         ("Papier", paper),
@@ -73,9 +75,9 @@ def draw_page(device, p, t, route, printer=None, jpeg=False):
         painter.fillRect(48, 180, 704, 3, QColor(accent))
         text(48, 200, 700, t("Afdrukopdracht"), 23, dark, True)
         for i, (label, value) in enumerate(rows):
-            y = 257 + i*39
+            y = 250 + i*33
             if i % 2 == 0:
-                painter.fillRect(48, y-5, 704, 39, QColor("#f0f3f6"))
+                painter.fillRect(48, y-3, 704, 33, QColor("#f0f3f6"))
             text(59, y, 227, t(label), 16, muted, True)
             text(295, y, 447, value, 16)
 
@@ -107,7 +109,7 @@ def draw_page(device, p, t, route, printer=None, jpeg=False):
     return ok
 
 
-def pdf(p, t, route="PDF"):
+def pdf(p, t, route="PDF", driver="—", protocol="—"):
     buffer = QBuffer()
     buffer.open(QIODevice.OpenModeFlag.WriteOnly)
     writer = QPdfWriter(buffer)
@@ -115,15 +117,17 @@ def pdf(p, t, route="PDF"):
     writer.setCreator("PrinterPenguin " + __version__)
     writer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
     writer.setPageMargins(writer.pageLayout().minimumMargins())
-    ok = draw_page(writer, p, t, route)
+    ok = draw_page(writer, p, t, route, driver, protocol)
     del writer
     return bytes(buffer.data()) if ok else b""
 
 
 def direct_document(p, t):
-    route = f"{p.print_uri} · IPP {p.ipp_version[0]}.{p.ipp_version[1]}"
+    # The app sends a finished document, so no driver is involved.
+    job = (p.print_uri, t("Geen, rechtstreeks verzonden"),
+           f"IPP {p.ipp_version[0]}.{p.ipp_version[1]}" + (" · TLS" if p.print_uri.startswith("ipps:") else ""))
     if p.print_format == "application/pdf":
-        return pdf(p, t, route)
+        return pdf(p, t, *job)
     if p.print_format != "image/jpeg":
         return b""
     image = QImage(2480, 3508, QImage.Format.Format_RGB32)
@@ -132,9 +136,16 @@ def direct_document(p, t):
     image.fill(Qt.GlobalColor.white)
     buffer = QBuffer()
     buffer.open(QIODevice.OpenModeFlag.WriteOnly)
-    if draw_page(image, p, t, route, jpeg=True) and image.save(buffer, "JPEG", 97):
+    if draw_page(image, p, t, *job, jpeg=True) and image.save(buffer, "JPEG", 97):
         return bytes(buffer.data())
     return b""
+
+
+def queue_job(name, t):
+    """Destination, driver and protocol of the queue chosen in the print dialog."""
+    unknown = t("Onbekend")
+    return (name, QPrinterInfo.printerInfo(name).makeAndModel() or unknown,
+            queues.protocol(queues.queue_uri(name)) or unknown)
 
 
 class Preview(QLabel):
@@ -144,7 +155,8 @@ class Preview(QLabel):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.image = QImage(1200, 1697, QImage.Format.Format_RGB32)
         self.image.fill(Qt.GlobalColor.white)
-        draw_page(self.image, p, t, t("Afdrukvoorbeeld"))
+        later = t("Bekend na het kiezen van een wachtrij")
+        draw_page(self.image, p, t, t("Afdrukvoorbeeld"), later, later)
 
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -226,8 +238,8 @@ class PrintPage(QDialog):
         dialog = QPrintDialog(printer, self)
         dialog.setMinMax(1, 1)
         if dialog.exec():
-            route = "PDF" if printer.outputFileName() else printer.printerName()
-            if draw_page(printer, self.p, t, route, printer):
+            job = ("PDF", "—", "—") if printer.outputFileName() else queue_job(printer.printerName(), t)
+            if draw_page(printer, self.p, t, *job, printer):
                 self.accept()
             else:
                 QMessageBox.warning(self, self.windowTitle(), t("Afdrukken mislukt."))

@@ -34,7 +34,7 @@ Choose your network in the toolbar. After the first scan, press **F5** to scan a
 
 ## Print a test page
 
-Select a printer and click **Test page…** or press **Ctrl+P**. Check the logo, colour patches, grey steps, fine lines and text. The preview identifies the selected device. The final sheet includes the actual job settings.
+Select a printer and click **Test page…** or press **Ctrl+P**. Check the logo, colour patches, grey steps, fine lines and text. The preview identifies the selected device. The final sheet includes the actual job settings, the driver and the protocol, such as IPP, RAW or LPD.
 
 - **Print…** opens the system print dialog. Check the selected queue even if only one printer appears in the list. The sheet includes the destination, paper size, orientation, rendering resolution, colour mode, duplex setting and number of copies.
 - **Print directly…** appears for compatible IPP printers accepting jobs. Load A4 paper and check the address before confirming. PrinterPenguin sends a single PDF or a 300 dpi image for printers that need JPEG. The device controls the final print settings. IPPS requires a trusted certificate. IPP sends the document over the network without encryption.
