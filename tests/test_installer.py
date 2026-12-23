@@ -156,6 +156,15 @@ class DialogTests(unittest.TestCase):
         self.wait(lambda: not dialog.isVisible())
         self.assertIn("|-P|/tmp/label.ppd|", self.log.read_text())
 
+    def test_driver_names_are_readable(self):
+        # The size must not depend on the list being empty when the dialog opens.
+        dialog = self.open(Printer("192.0.2.5", "Label", "ATP-600Pro", "TSC"))
+        combo = dialog.driver
+        widest = max(combo.fontMetrics().horizontalAdvance(combo.itemText(i)) for i in range(combo.count()))
+        self.assertGreaterEqual(combo.width(), widest)
+        self.assertEqual(combo.width(), dialog.name.width())
+        self.assertGreaterEqual(combo.view().minimumWidth(), widest)
+
     def test_existing_or_invalid_name(self):
         dialog = self.open(ipp_printer())
         for name in ("old", "a b", ""):

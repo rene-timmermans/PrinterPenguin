@@ -3,7 +3,8 @@ import socket
 
 from PySide6.QtCore import QProcess, QProcessEnvironment, QThread, QTimer
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QLineEdit, QVBoxLayout,
+    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QLineEdit,
+    QSizePolicy, QVBoxLayout,
 )
 
 from . import queues
@@ -44,6 +45,8 @@ class InstallPrinter(QDialog):
         title.setFont(font)
         layout.addWidget(title)
         form = QFormLayout()
+        # Breeze keeps fields at their initial size, but the drivers are added later.
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         layout.addLayout(form)
         self.name = QLineEdit()
         self.name.setMaxLength(127)
@@ -52,6 +55,9 @@ class InstallPrinter(QDialog):
         self.location.setMaxLength(127)
         form.addRow(t("Locatie"), self.location)
         self.driver = QComboBox()
+        self.driver.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.driver.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.driver.setMinimumContentsLength(40)
         form.addRow("Driver", self.driver)
         form.addRow(t("Verbinding"), plain(queues.device_uri(p)))
         self.default = QCheckBox(t("Instellen als mijn standaardprinter"))
@@ -119,6 +125,7 @@ class InstallPrinter(QDialog):
         self.driver.addItem(t("PPD-bestand kiezen…"), CHOOSE_PPD)
         self.driver.addItem(t("Geen driver: gegevens onbewerkt doorsturen"), queues.RAW)
         self.driver.blockSignals(False)
+        self.fit_drivers()
         notes = []
         existing = queues.queues_for(self.p, self.queues)
         if existing:
@@ -130,12 +137,19 @@ class InstallPrinter(QDialog):
         self.note.setText("\n\n".join(notes))
         self.set_busy(False, errors if code else "")
 
+    def fit_drivers(self):
+        """Show complete names in the list, also if one is wider than the dialog."""
+        view = self.driver.view()
+        view.setMinimumWidth(min(view.sizeHintForColumn(0) + 40, 900))
+
     def driver_chosen(self, index):
         if self.driver.itemData(index) != CHOOSE_PPD:
             return
         path, _ = QFileDialog.getOpenFileName(self, self.t("PPD-bestand kiezen…"), "", "PPD (*.ppd *.ppd.gz *.PPD)")
         self.ppd = path
         self.driver.setItemText(index, path or self.t("PPD-bestand kiezen…"))
+        self.driver.setToolTip(path)
+        self.fit_drivers()
         self.check()
 
     def set_busy(self, busy, message=""):
