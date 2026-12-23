@@ -139,8 +139,10 @@ class InstallPrinter(QDialog):
 
     def fit_drivers(self):
         """Show complete names in the list, also if one is wider than the dialog."""
-        view = self.driver.view()
-        view.setMinimumWidth(min(view.sizeHintForColumn(0) + 40, 900))
+        # Measure the text: the size hint of the list is too small in some styles.
+        metrics = self.driver.fontMetrics()
+        widest = max(metrics.horizontalAdvance(self.driver.itemText(i)) for i in range(self.driver.count()))
+        self.driver.view().setMinimumWidth(min(widest + 60, 900))
 
     def driver_chosen(self, index):
         if self.driver.itemData(index) != CHOOSE_PPD:

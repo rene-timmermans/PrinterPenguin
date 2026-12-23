@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from PySide6.QtCore import QSettings
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QStyleFactory, QWidget
 
 from printerpenguin import installer, queues
 from printerpenguin.__main__ import application
@@ -157,13 +157,26 @@ class DialogTests(unittest.TestCase):
         self.assertIn("|-P|/tmp/label.ppd|", self.log.read_text())
 
     def test_driver_names_are_readable(self):
-        # The size must not depend on the list being empty when the dialog opens.
-        dialog = self.open(Printer("192.0.2.5", "Label", "ATP-600Pro", "TSC"))
-        combo = dialog.driver
-        widest = max(combo.fontMetrics().horizontalAdvance(combo.itemText(i)) for i in range(combo.count()))
-        self.assertGreaterEqual(combo.width(), widest)
-        self.assertEqual(combo.width(), dialog.name.width())
-        self.assertGreaterEqual(combo.view().minimumWidth(), widest)
+        # The size must not depend on the style or on the list being empty when the dialog opens.
+        original = self.app.style().objectName()
+        self.addCleanup(self.app.setStyle, original)
+        long_name = "Kyocera ECOSYS M5526cdw " + "with a very long description " * 3
+        for style in QStyleFactory.keys():
+            for extra in ("", f"\nlong.ppd {long_name}"):
+                with self.subTest(style=style, long=bool(extra)):
+                    self.app.setStyle(style)
+                    (self.temp / "drivers").write_text(DRIVERS + extra)
+                    dialog = self.open(ipp_printer())
+                    combo = dialog.driver
+                    texts = [combo.itemText(i) for i in range(combo.count())]
+                    self.assertEqual(long_name.strip() in texts, bool(extra))
+                    widest = max(map(combo.fontMetrics().horizontalAdvance, texts))
+                    self.assertEqual(combo.width(), dialog.name.width())
+                    combo.showPopup()
+                    self.app.processEvents()
+                    self.assertGreaterEqual(combo.view().viewport().width(), widest)
+                    combo.hidePopup()
+                    dialog.reject()
 
     def test_existing_or_invalid_name(self):
         dialog = self.open(ipp_printer())
