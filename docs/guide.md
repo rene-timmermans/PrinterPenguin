@@ -87,8 +87,8 @@ only on trusted networks you are authorised to manage. Automatic discovery is li
 private IPv4 and link-local networks. For networks larger than 4096 addresses the default is the local /24.
 In **Settings** you can enter one or more addresses or subnets, separated by commas, up to 4096 addresses
 in total. They may be on the selected network or in another private network (10.0.0.0/8, 172.16.0.0/12 or
-192.168.0.0/16) behind a router. Bonjour and WSD do not cross a router, so routed ranges are checked with
-SNMP and IPP only. Leave the range blank to use the default.
+192.168.0.0/16) behind a router. Bonjour does not cross a router, so routed ranges are checked with
+SNMP, IPP and direct WSD requests. Leave the range blank to use the default.
 
 When scanning a range, PrinterPenguin also checks the printers from the system’s print queues: CUPS on Linux
 and Standard TCP/IP printer ports on Windows. A printer behind a router that you already print to then shows
@@ -106,7 +106,7 @@ skipped when you enter single addresses only.
    following redirects or sending credentials. Local status checks accept self-signed certificates.
    Your browser performs its own certificate checks when you open a printer page.
 
-5. For network ranges, WSD printer discovery runs on UDP 3702 alongside Bonjour. Only the sender within the selected range is considered. Links supplied in replies are ignored.
+5. For network ranges, WSD printer discovery runs on UDP 3702 alongside Bonjour. Each address is also asked directly, which works when a firewall drops replies to multicast. For a WSD printer, WS-Print and WS-Scan provide status, supplies and capabilities. Only links that point to the printer itself are followed.
 6. For recognised printers, PrinterPenguin reads eSCL scanner capabilities without scanning a document. SNMP also reads the [ENTITY MIB](https://www.rfc-editor.org/rfc/rfc6933.html) and manufacturer-specific data. Bonjour may indicate ports 80, 443 or 8631 instead of the default IPP port 631.
 
 ## Read community and missing printers

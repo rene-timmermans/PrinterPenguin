@@ -25,6 +25,11 @@ def device_id(raw):
     return fields
 
 
+def known_serial(value):
+    """Printers without a programmed serial number report only zeros."""
+    return value if value.strip("0") else ""
+
+
 COLORS = {
     "Zwart": ("#000000", "black", "zwart", "schwarz", "noir", "nero", "negro", "bk"),
     "Cyaan": ("#009ec9", "cyan", "cyaan", "cian"),
@@ -81,6 +86,15 @@ class Supply:
         return f"{self.level} " + translate("eenheden") + suffix
 
 
+def uptime(seconds):
+    """Days and hh:mm. Ignore clocks that report a date instead of a duration."""
+    if type(seconds) is not int or not 0 < seconds < 20 * 365 * 86400:
+        return ""
+    minutes = seconds // 60
+    days, clock = divmod(minutes, 1440)
+    return (f"{days} d " if days else "") + f"{clock // 60:02}:{clock % 60:02}"
+
+
 @dataclass
 class Tray:
     name: str
@@ -88,10 +102,16 @@ class Tray:
     level: int | None
     maximum: int | None
     sheets: bool
+    percent: bool = False
 
     def reading(self, t):
         value = t("Aanwezig" if self.level == -3 else "Onbekend")
-        if self.level is not None and self.level >= 0:
+        if self.percent:
+            if self.level is not None and self.level >= 0:
+                value = f"{self.level}%"
+            if self.maximum and self.maximum > 0:
+                value += " · max. {} ".format(self.maximum) + t("vellen" if self.sheets else "eenheden")
+        elif self.level is not None and self.level >= 0:
             maximum = f" / {self.maximum}" if self.maximum and self.maximum > 0 else ""
             value = f"{self.level}{maximum} " + t("vellen" if self.sheets else "eenheden")
         return " · ".join(filter(None, (self.media, value)))
@@ -128,12 +148,14 @@ class Printer:
     PROPERTY_LABELS = ("Firmware", "Opdrachten in wachtrij", "Neemt opdrachten aan",
                        "Afdrukken in kleur", "Dubbelzijdig", "Papierladen",
                        "Resoluties", "Pagina’s/min", "Kleurenpagina’s/min", "Afdruksnelheid", "Standaardpapier",
-                       "Beschikbaar papier", "Papierbronnen", "Papierformaten", "Papiersoorten",
+                       "Beschikbaar papier", "Papierbronnen", "Uitvoerlades", "Papierformaten", "Papiersoorten",
                        "Bestandsformaten", "Printertalen",
-                       "Afwerking", "Afdrukstanden", "IPP-versies", "Organisatie", "Afdeling",
-                       "Hostnaam", "UUID", "Zwart-witafdrukken", "Kleurafdrukken", "Dubbelzijdige afdrukken",
+                       "Afwerking", "Afdrukstanden", "IPP-versies", "Mobiel afdrukken", "Organisatie", "Afdeling",
+                       "Hostnaam", "MAC-adres", "UUID", "Contactpersoon", "Tijd sinds opstarten", "Geheugen",
+                       "Zwart-witafdrukken", "Kleurafdrukken", "Dubbelzijdige afdrukken",
                        "Kopieën", "Kopieën zwart-wit", "Kopieën kleur", "Scans", "Bedieningspaneel", "Scanner",
-                       "Scannerversie", "Scannertypen", "Scanresoluties")
+                       "Scannerversie", "Scannerstatus", "Scannertypen", "Scanresoluties",
+                       "Scankleuren", "Scanformaten")
 
     def properties(self, t):
         flags = [None if flag is None else t("Ja" if flag else "Nee")
@@ -142,7 +164,8 @@ class Printer:
             (tray.name or t("Lade {}").format(i)) + " · " + tray.reading(t)
             for i, tray in enumerate(self.trays, 1))
         values = [self.firmware, self.jobs, *flags, trays]
-        values.extend(self.extra.get(key) for key in self.PROPERTY_LABELS[len(values):])
+        values.extend(t(self.extra[key]) if key == "Scannerstatus" and key in self.extra else self.extra.get(key)
+                      for key in self.PROPERTY_LABELS[len(values):])
         return {t(key): "" if value is None else str(value)
                 for key, value in zip(self.PROPERTY_LABELS, values, strict=True)}
 

@@ -3,7 +3,7 @@ import asyncio
 import re
 
 from . import vendors
-from .model import Printer, Supply, Tray, clean, color_name, device_id
+from .model import Printer, Supply, Tray, clean, color_name, device_id, known_serial, uptime
 from .snmp import Client, oid
 
 MIB = oid("1.3.6.1.2.1")
@@ -20,8 +20,12 @@ INPUT = PRT + (8, 2, 1)
 ENTITY = MIB + (47, 1, 1, 1, 1)
 MEDIA_PATH = PRT + (13, 4, 1)
 INTERPRETER = PRT + (15, 1, 1)
+OUTPUT = PRT + (9, 2, 1)
 DISPLAY = PRT + (16, 5, 1)
 PRINTER_TYPE = HR + (1, 5)
+UPTIME, CONTACT = MIB + (1, 3, 0), MIB + (1, 4, 0)
+MEMORY = MIB + (25, 2, 2, 0)
+INTERFACE = MIB + (2, 2, 1)
 # IEEE 1284 device ID. Defined by HP, also answered by print servers of other brands.
 DEVICE_ID = vendors.ENTERPRISE + oid("11.2.3.9.1.1.7.0")
 
@@ -89,9 +93,7 @@ async def details(client, p, idx):
     sys, host, loc, object_id, name, serial, model, health, status, errors = [
         data.get(k, (None, None))[1] for k in keys]
     p.name = clean(name) or clean(host) or p.name
-    p.location, p.serial = clean(loc), clean(serial)
-    if not p.serial.strip("0"):
-        p.serial = ""  # Placeholder of a printer without a programmed serial number
+    p.location, p.serial = clean(loc), known_serial(clean(serial))
     p.model = clean(model)
     # Some label printers append the firmware to the model: "X1 A2.11 EZ".
     version = re.search(r"\bVersion:\s*(\S+)", clean(sys))
@@ -165,8 +167,15 @@ async def details(client, p, idx):
 
 async def capabilities(client, p):
     """Optional properties, mainly for printers that do not support IPP."""
-    data = await client.query([DEVICE_ID], next_entry=False)
-    device = device_id(data.get(DEVICE_ID, (None, None))[1])
+    data = await client.query([DEVICE_ID, UPTIME, CONTACT, MEMORY], next_entry=False)
+    identity, ticks, contact, memory = [data.get(k, (None, None))[1] for k in (DEVICE_ID, UPTIME, CONTACT, MEMORY)]
+    device = device_id(identity)
+    if clean(contact):
+        p.extra["Contactpersoon"] = clean(contact)
+    if isinstance(ticks, int) and uptime(ticks // 100):
+        p.extra["Tijd sinds opstarten"] = uptime(ticks // 100)
+    if isinstance(memory, int) and memory >= 1024:
+        p.extra["Geheugen"] = f"{memory // 1024} MB"
     p.brand = p.brand or device.get("MFG") or device.get("MANUFACTURER") or ""
     p.model = p.model or device.get("MDL") or device.get("MODEL") or ""
     paths = (await client.columns(MEDIA_PATH, (2, 4, 9), 8)).values()
@@ -189,6 +198,23 @@ async def capabilities(client, p):
         languages = ", ".join(dict.fromkeys(filter(None, names)))
     if languages:
         p.extra["Printertalen"] = languages
+    interfaces = sorted((await client.columns(INTERFACE, (3, 6, 8), 8)).items())
+    # Ethernet (6) or Wi-Fi (71). Prefer the interface that is in use.
+    cards = [row for _, row in interfaces if row.get(3) in (6, 71)
+             and isinstance(row.get(6), bytes) and len(row[6]) == 6 and any(row[6])]
+    if cards:
+        p.extra["MAC-adres"] = min(cards, key=lambda row: row.get(8) != 1)[6].hex(":").upper()
+    sizes = []
+    for row in (await client.columns(MARKER, (8, 9, 10), 8)).values():
+        unit = {3: "dpi", 4: "dpcm"}.get(row.get(8))
+        feed, cross = row.get(9), row.get(10)
+        if unit and isinstance(feed, int) and isinstance(cross, int) and feed > 0 and cross > 0:
+            sizes.append(f"{cross} × {feed} {unit}")
+    if sizes:
+        p.extra["Resoluties"] = ", ".join(dict.fromkeys(sizes))
+    bins = [clean(row.get(7)) for _, row in sorted((await client.columns(OUTPUT, (7,), 8)).items())]
+    if any(bins):
+        p.extra["Uitvoerlades"] = ", ".join(dict.fromkeys(filter(None, bins)))
 
 
 async def probe(address, community, version, port=161):

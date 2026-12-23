@@ -1,22 +1,13 @@
-"""WS-Discovery printer announcements and read-only eSCL capabilities."""
+"""Read-only eSCL (AirScan) scanner capabilities."""
 import asyncio
 from io import BytesIO
-from ipaddress import IPv4Address
-import socket
-from uuid import uuid4
 from xml.etree import ElementTree as ET
 
 from . import ipp
 from .model import clean
 
-SOAP = "http://www.w3.org/2003/05/soap-envelope"
-ADDRESSING = "http://schemas.xmlsoap.org/ws/2004/08/addressing"
-DISCOVERY = "http://schemas.xmlsoap.org/ws/2005/04/discovery"
-PRINT = "http://schemas.microsoft.com/windows/2006/08/wdp/print"
-
-
 def xml(data):
-    # No DTDs or entity expansion. Both transports have a response size limit.
+    # No DTDs or entity expansion. All transports have a response size limit.
     if len(data) > 512*1024 or b"\0" in data or b"<!DOCTYPE" in data or b"<!ENTITY" in data:
         raise ValueError("Invalid printer XML")
     namespaces = {}
@@ -26,50 +17,6 @@ def xml(data):
             prefix, uri = node
             namespaces[prefix] = uri
     return parser.root, namespaces
-
-
-def probe(message):
-    return (f'<s:Envelope xmlns:s="{SOAP}" xmlns:a="{ADDRESSING}" xmlns:d="{DISCOVERY}" xmlns:p="{PRINT}">'
-            f'<s:Header><a:Action>{DISCOVERY}/Probe</a:Action><a:MessageID>{message}</a:MessageID>'
-            '<a:To>urn:schemas-xmlsoap-org:ws:2005:04:discovery</a:To></s:Header>'
-            '<s:Body><d:Probe><d:Types>p:PrintDeviceType</d:Types></d:Probe></s:Body></s:Envelope>').encode()
-
-
-def is_printer(data, message):
-    # Only use the source address. Never connect to URLs supplied in XAddrs.
-    try:
-        root, ns = xml(data)
-    except (ET.ParseError, ValueError, LookupError):
-        return False
-    if root.tag != f"{{{SOAP}}}Envelope" or clean(root.findtext(f".//{{{ADDRESSING}}}RelatesTo")) != message:
-        return False
-    for node in root.findall(f".//{{{DISCOVERY}}}ProbeMatch/{{{DISCOVERY}}}Types"):
-        for qname in (node.text or "").split():
-            prefix, _, kind = qname.rpartition(":")
-            if kind == "PrintDeviceType" and ns.get(prefix) == PRINT:
-                return True
-    return False
-
-
-async def discover(local, scope):
-    found = set()
-    message = "urn:uuid:" + str(uuid4())
-    loop = asyncio.get_running_loop()
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-            sock.bind((local, 0))
-            sock.setblocking(False)
-            sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(local))
-            sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 1)
-            async with asyncio.timeout(1.2):
-                await loop.sock_sendto(sock, probe(message), ("239.255.255.250", 3702))
-                while True:
-                    data, (addr, _) = await loop.sock_recvfrom(sock, 65535)
-                    if addr != local and IPv4Address(addr) in scope and is_printer(data, message):
-                        found.add(addr)
-    except OSError:
-        pass
-    return found
 
 
 def capabilities(p, data):
@@ -100,6 +47,10 @@ def capabilities(p, data):
         p.extra["Scannerversie"] = "eSCL " + items["Version"]
     if inputs:
         p.extra["Scannertypen"] = ", ".join(dict.fromkeys(inputs))
+    for title, names in (("Scankleuren", ("ColorMode",)), ("Scanformaten", ("DocumentFormat", "DocumentFormatExt"))):
+        found = dict.fromkeys(clean(n.text) for n in root.iter() if n.tag.rsplit("}", 1)[-1] in names)
+        if any(found):
+            p.extra[title] = ", ".join(filter(None, found))
     if resolutions:
         p.extra["Scanresoluties"] = ", ".join(f"{x} × {y} dpi" for x, y in sorted(resolutions)[:24])
     return True
