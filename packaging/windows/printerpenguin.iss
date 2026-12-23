@@ -34,6 +34,10 @@ Name: "nl"; MessagesFile: "compiler:Languages\Dutch.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+[InstallDelete]
+; Libraries of an older version that the new one no longer has
+Type: filesandordirs; Name: "{app}\_internal"
+
 [Files]
 Source: "..\..\dist\PrinterPenguin\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 

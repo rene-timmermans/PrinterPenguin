@@ -61,7 +61,7 @@ volledig uit en open je `PrinterPenguin.exe`. Python en Qt zijn inbegrepen. De W
 De app start in het Nederlands. Kies via **Instellingen → Taal / Language** een taal en klik op **Toepassen**.
 Gebruik `--demo` om de app te bekijken met fictieve printers, zonder netwerkverkeer.
 
-Bij de eerste start scant de app het lokale IPv4-netwerk. Gebruik de app op een vertrouwd netwerk dat je mag beheren.
+Bij het starten scant de app het lokale IPv4-netwerk. Gebruik de app op een vertrouwd netwerk dat je mag beheren. Bij **Instellingen** kun je het scannen bij het starten uitzetten.
 Printers die niet antwoorden op Bonjour, WSD, SNMP of IPP kunnen ontbreken. Kijk dan bij **Instellingen** en controleer
 het netwerkbereik, de SNMP-versie en de leescommunity.
 

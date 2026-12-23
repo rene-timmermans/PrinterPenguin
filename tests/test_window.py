@@ -460,6 +460,31 @@ class WindowTests(unittest.TestCase):
         dialog.validate()
         self.assertEqual(dialog.result(), 1)
 
+    def test_scan_at_start_can_be_switched_off(self):
+        def switch_off():
+            dialog = self.app.activeModalWidget()
+            self.assertTrue(dialog.scan_at_start.isChecked())
+            dialog.scan_at_start.setChecked(False)
+            dialog.validate()
+        QTimer.singleShot(0, switch_off)
+        self.w.configure.trigger()
+        self.assertIsNone(self.w.worker)  # This setting alone does not start a scan.
+        saved = QSettings(self.preferences.fileName(), QSettings.Format.IniFormat)
+        w = Window(preferences=saved)
+        self.addCleanup(w.close)
+        w.show()
+        self.app.processEvents()
+        self.assertIsNone(w.worker)
+        self.assertFalse(w.printers)
+        self.assertIn("F5", w.messages[0].text())
+        w.refresh.trigger()
+        self.assertIsNotNone(w.worker)
+        deadline = time.monotonic() + 3
+        while w.worker and time.monotonic() < deadline:
+            self.app.processEvents()
+            time.sleep(0.01)
+        self.assertEqual(len(w.printers), 7)
+
     def test_six_ink_overview_and_waste_meter(self):
         p = self.w.current
         extra = [Supply("Gray", "Inkt", "Grijs", 100), Supply("Red", "Inkt", "Rood", 80),

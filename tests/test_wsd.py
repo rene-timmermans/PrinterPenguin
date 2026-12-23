@@ -159,6 +159,18 @@ class WsdTests(unittest.IsolatedAsyncioTestCase):
             p = await self.inspect(printer)
         self.assertEqual((p.name, p.sources, p.state), (IP, ["WSD"], "Onbekend"))
 
+    async def test_malformed_service_address(self):
+        async with SimulatedPrinter() as printer:
+            for address in ("http://[", "http://127.0.0.1:x/", "HTTPS://[::", "http:"):
+                with self.subTest(address), patch.object(printer, "http", address):
+                    metadata = soap(printer.answer("/device", ""))
+                    root, _ = wsd.xml(metadata)
+                    device = wsd.Device()
+                    with patch.object(wsd, "post", AsyncMock(return_value=root)) as post:
+                        await wsd.read(IP, wsd.Endpoint(UUID, ["http://127.0.0.1:80/device"]), device)
+                    self.assertEqual(post.await_count, 1)
+                    self.assertIsNotNone(device.metadata)
+
     async def test_no_wsd_printer(self):
         self.assertIsNone(await wsd.query(IP, port=9))
 

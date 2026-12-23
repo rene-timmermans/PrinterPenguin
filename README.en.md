@@ -62,7 +62,7 @@ and open `PrinterPenguin.exe`. Both downloads include Python and Qt. The Windows
 
 Use `--demo` to try the app with fictional printers and no network traffic.
 
-PrinterPenguin scans the local IPv4 network at startup. Use it on a trusted network you are authorised to manage.
+PrinterPenguin scans the local IPv4 network at startup. Use it on a trusted network you are authorised to manage. You can turn off scanning at startup in **Settings**.
 Printers that don’t respond to Bonjour, WSD, SNMP or IPP may be missing. Check the network range, SNMP version and
 read community in **Settings**.
 

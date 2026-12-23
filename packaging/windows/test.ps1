@@ -14,6 +14,11 @@ $base = "$root\dist\printerpenguin-$env:VERSION-windows-x64"
 $shortcut = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\PrinterPenguin.lnk"
 Invoke-CheckedProgram "$base-setup.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /DIR=`"$dest`""
 if (!(Test-Path $shortcut)) { throw "Missing Start menu shortcut" }
+# An update removes libraries that are no longer part of the app.
+$stale = "$dest\_internal\stale.dll"
+Set-Content $stale 'old version'
+Invoke-CheckedProgram "$base-setup.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /DIR=`"$dest`""
+if (Test-Path $stale) { throw "Update left an old library behind" }
 Invoke-CheckedProgram "$dest\PrinterPenguin.exe" '--selftest'
 Invoke-CheckedProgram "$dest\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
 if ((Test-Path "$dest\PrinterPenguin.exe") -or (Test-Path $shortcut)) { throw "Uninstall failed" }

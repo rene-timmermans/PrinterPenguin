@@ -4,7 +4,7 @@ from ipaddress import IPv4Address
 from PySide6.QtCore import Qt, QRectF, QSize, Signal
 from PySide6.QtGui import QIcon, QPainter, QColor, QPalette, QFont
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGridLayout,
+    QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGridLayout,
     QHBoxLayout, QLabel, QLineEdit, QProgressBar, QPushButton, QScrollArea, QSizePolicy,
     QSpinBox, QStyledItemDelegate, QStyle, QStyleOptionViewItem, QTreeWidget, QTreeWidgetItem,
     QVBoxLayout, QWidget,
@@ -462,6 +462,9 @@ class Settings(QDialog):
         self.interval.setSuffix(" min")
         self.interval.setValue(parent.minutes)
         form.addRow(t("Automatische scan elke"), self.interval)
+        self.scan_at_start = QCheckBox(t("Scannen bij het starten"))
+        self.scan_at_start.setChecked(parent.scan_at_start)
+        form.addRow("", self.scan_at_start)
         note = plain(t("Laat het bereik leeg voor het gekozen netwerk. Scheid meerdere bereiken met een "
                        "komma. Printers uit de printerwachtrijen van het systeem worden ook gecontroleerd. "
                        "De community blijft alleen in het geheugen. SNMPv1 en v2c versturen die als "

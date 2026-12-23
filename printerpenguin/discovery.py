@@ -7,6 +7,7 @@ import re
 import socket
 import subprocess
 import sys
+import traceback
 from urllib.parse import urlsplit
 
 from . import bonjour, ipp, mib, multifunction, tsc, wsd
@@ -253,11 +254,19 @@ async def scan(network, scope, community, version, on_printer, on_progress, prev
     ordered = sorted(addresses, key=lambda ip: (ip not in likely, IPv4Address(ip)))
     pending = iter(ordered)
     done = 0
+    failures = []
 
     async def worker():
         nonlocal done
         for addr in pending:
-            printer = await inspect(addr, community, version, hints.get(addr), language, endpoints.get(addr))
+            try:
+                printer = await inspect(addr, community, version, hints.get(addr), language, endpoints.get(addr))
+            except Exception as exc:
+                # An unexpected reply costs one device, not the scan.
+                print(f"{addr}: could not read this device", file=sys.stderr)
+                traceback.print_exception(exc)
+                failures.append(exc)
+                printer = None
             if printer:
                 on_printer(printer)
             done += 1
@@ -266,3 +275,5 @@ async def scan(network, scope, community, version, on_printer, on_progress, prev
     async with asyncio.TaskGroup() as group:
         for _ in range(min(len(ordered), 32)):
             group.create_task(worker())
+    if failures and len(failures) == len(ordered):
+        raise failures[0]  # Not one bad device but a general problem
