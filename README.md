@@ -43,18 +43,18 @@ Download het pakket voor jouw systeem bij de nieuwste [release](https://github.c
 De pakketbeheerder installeert Python, Qt en de andere benodigde onderdelen. Start PrinterPenguin daarna via
 **Kantoor** in het KDE-toepassingenmenu of met `printerpenguin`.
 
-| Distributie | Download 0.5.0 | Installeren | Verwijderen |
+| Distributie | Download 0.5.1 | Installeren | Verwijderen |
 | --- | --- | --- | --- |
-| Arch Linux | [Arch-pakket](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.5.0/printerpenguin-0.5.0-1-any.pkg.tar.zst) | `sudo pacman -U ./printerpenguin-0.5.0-1-any.pkg.tar.zst` | `sudo pacman -R printerpenguin` |
-| Debian 13 en Ubuntu 26.04 | [DEB](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.5.0/printerpenguin_0.5.0-1_all.deb) | `sudo apt install ./printerpenguin_0.5.0-1_all.deb` | `sudo apt remove printerpenguin` |
-| Fedora | [RPM](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.5.0/printerpenguin-0.5.0-1.noarch.rpm) | `sudo dnf install ./printerpenguin-0.5.0-1.noarch.rpm` | `sudo dnf remove printerpenguin` |
+| Arch Linux | [Arch-pakket](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.5.1/printerpenguin-0.5.1-1-any.pkg.tar.zst) | `sudo pacman -U ./printerpenguin-0.5.1-1-any.pkg.tar.zst` | `sudo pacman -R printerpenguin` |
+| Debian 13 en Ubuntu 26.04 | [DEB](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.5.1/printerpenguin_0.5.1-1_all.deb) | `sudo apt install ./printerpenguin_0.5.1-1_all.deb` | `sudo apt remove printerpenguin` |
+| Fedora | [RPM](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.5.1/printerpenguin-0.5.1-1.noarch.rpm) | `sudo dnf install ./printerpenguin-0.5.1-1.noarch.rpm` | `sudo dnf remove printerpenguin` |
 
 Op Ubuntu is de pakketbron *universe* nodig. Je kunt PrinterPenguin ook
 [vanuit de broncode starten](docs/broncode.md).
 
-**Windows 10 en 11 (64-bit)** — Start het [installatieprogramma](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.5.0/printerpenguin-0.5.0-windows-x64-setup.exe).
+**Windows 10 en 11 (64-bit)** — Start het [installatieprogramma](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.5.1/printerpenguin-0.5.1-windows-x64-setup.exe).
 Standaard installeer je PrinterPenguin voor je eigen account. Verwijderen kan via **Instellingen → Apps**.
-Voor gebruik zonder installatie pak je de [draagbare ZIP](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.5.0/printerpenguin-0.5.0-windows-x64.zip)
+Voor gebruik zonder installatie pak je de [draagbare ZIP](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.5.1/printerpenguin-0.5.1-windows-x64.zip)
 volledig uit en open je `PrinterPenguin.exe`. Python en Qt zijn inbegrepen. De Windows-bestanden zijn niet digitaal ondertekend.
 
 De app start in het Nederlands. Kies via **Instellingen → Taal / Language** een taal en klik op **Toepassen**.
@@ -65,6 +65,8 @@ Printers die niet antwoorden op Bonjour, WSD, SNMP of IPP kunnen ontbreken. Kijk
 het netwerkbereik, de SNMP-versie en de leescommunity.
 
 ## Wat er nieuw is
+
+**[0.5.1](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.5.1)** De printerdetails tonen meer gegevens en geen lege regels. Van TSC-labelprinters zie je ook de netwerknaam, de afgelegde afstand, het labelformaat en de afdrukinstellingen.
 
 **[0.5.0](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.5.0)** Bekijk veel meer eigenschappen, ook van labelprinters en printers die alleen WSD ondersteunen. Nieuw zijn onder meer het MAC-adres, de tijd sinds opstarten, de afdruksnelheid en de scannerstatus.
 
