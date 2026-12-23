@@ -19,6 +19,7 @@ from .i18n import Language
 from .manual import Manual
 from .model import Printer
 from .testpage import PrintPage
+from .installer import InstallPrinter
 from .widgets import Details, Settings, add_rows, icon, plain, tables
 
 
@@ -191,6 +192,7 @@ class Window(QMainWindow):
         self.visit = action("internet-web-browser", "Printerpagina openen", self.open_current, "Ctrl+O")
         self.addAction(self.visit)
         self.print_action = action("document-print", "Testpagina…", self.test_page, "Ctrl+P")
+        self.install = action("list-add", "Printer installeren…", self.install_printer, "Ctrl+I")
         self.export = action("document-export", "Exporteren…", self.save, "Ctrl+Shift+S")
         self.configure = action("configure", "Instellingen…", self.settings, "Ctrl+,")
         self.read_networks = action("network-connect", "Netwerken vernieuwen", self.reload_and_scan)
@@ -205,6 +207,7 @@ class Window(QMainWindow):
 
         file = menu("&Bestand")
         file.addAction(self.print_action)
+        file.addAction(self.install)
         file.addAction(self.export)
         file.addSeparator()
         file.addAction(action("application-exit", "Afsluiten", self.close, "Ctrl+Q"))
@@ -231,7 +234,7 @@ class Window(QMainWindow):
         toolbar.addSeparator()
         toolbar.addWidget(self.network)
         toolbar.addSeparator()
-        toolbar.addActions([panel, self.print_action, self.export])
+        toolbar.addActions([panel, self.print_action, self.install, self.export])
         toolbar.addSeparator()
         toolbar.addAction(self.configure)
         config.addAction(toolbar.toggleViewAction())
@@ -421,6 +424,7 @@ class Window(QMainWindow):
         p = self.current
         self.visit.setEnabled(bool(p and p.url and not self.demo))
         self.print_action.setEnabled(p is not None)
+        self.install.setEnabled(bool(p and not p.missing and not self.demo))
         self.export.setEnabled(bool(self.printers))
         self.details.display(p, self.lang)
 
@@ -515,6 +519,7 @@ class Window(QMainWindow):
                        lambda: QApplication.clipboard().setText(p.ip))
         menu.addAction(icon("document-properties"), self.lang("Details tonen"), self.dock.show)
         menu.addAction(self.print_action)
+        menu.addAction(self.install)
         menu.exec(view.viewport().mapToGlobal(point))
         menu.deleteLater()
 
@@ -523,6 +528,22 @@ class Window(QMainWindow):
             dialog = PrintPage(self)
             dialog.exec()
             dialog.deleteLater()
+
+    def install_printer(self):
+        p = self.current
+        if not p or p.missing or self.demo:
+            return
+        if sys.platform == "win32":
+            # Windows chooses and downloads the driver in its own wizard.
+            QApplication.clipboard().setText(p.ip)
+            started, _ = QProcess.startDetached("rundll32.exe", ["printui.dll,PrintUIEntry", "/il"])
+            self.show_status("IP-adres {} gekopieerd. Kies in het Windows-venster voor een TCP/IP-adres." if started
+                             else "Kon het Windows-venster niet openen. IP-adres {} is gekopieerd.", p.ip)
+            return
+        dialog = InstallPrinter(self, p)
+        if dialog.exec():
+            self.show_status("{} is geïnstalleerd als {}", p.name, dialog.installed)
+        dialog.deleteLater()
 
     def save(self):
         path, _ = QFileDialog.getSaveFileName(self, self.lang("Printeroverzicht exporteren"),

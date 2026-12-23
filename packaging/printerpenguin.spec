@@ -12,6 +12,8 @@ Requires:       qt6-qtbase-gui
 Requires:       iproute
 Requires:       xdg-utils
 Recommends:     qt6-qtwayland
+Recommends:     cups-client
+Recommends:     polkit
 %global __brp_python_bytecompile %{nil}
 
 %description

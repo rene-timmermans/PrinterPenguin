@@ -42,6 +42,17 @@ Select a printer and click **Test page…** or press **Ctrl+P**. Check the logo,
 
 A confirmation means the printer accepted the job. If in doubt, check the queue before resubmitting. PrinterPenguin never automatically resends a job.
 
+## Install a printer
+
+Select a printer and click **Install printer…** or press **Ctrl+I**. The app fills in the name, location and connection.
+
+- **Driverless via IPP** is recommended for printers that support it. Other printers need a driver. The app lists installed drivers that match the brand and model number. You can also choose a PPD file from the manufacturer.
+- **No driver** passes data through unchanged. This only works with programs that produce the printer’s own language, such as label software. CUPS plans to remove this option in a later version.
+- The system asks for an administrator password. PrinterPenguin never sees it. An existing queue is never overwritten.
+- On Windows the app copies the IP address and opens the Windows wizard for adding a printer. Choose a TCP/IP address there and paste it.
+
+Linux needs CUPS and polkit. Use your system’s printer settings to remove a printer.
+
 ## Ink, toner and maintenance
 
 - **Supplies** lists the type, colour, level and description of each item. *Present* means the printer reports
@@ -70,6 +81,7 @@ Type a name, brand, location or IP address into the filter bar. Combine it with 
 | F5 / Esc | Scan / stop scanning |
 | Ctrl+R | Toggle auto scan |
 | Ctrl+P | Preview, print or save a test page |
+| Ctrl+I | Install the selected printer |
 | Ctrl+F | Focus the search box |
 | Ctrl+1, 2 or 3 | Choose a tab |
 | Enter or Ctrl+O | Open the selected printer page |

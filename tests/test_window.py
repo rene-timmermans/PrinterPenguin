@@ -12,7 +12,7 @@ from unittest.mock import patch
 from PySide6.QtCore import Qt, QPoint, QTimer, QSettings, QUrl
 from PySide6.QtGui import QAction, QColor, QPalette
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QDialogButtonBox, QLabel, QPushButton
+from PySide6.QtWidgets import QApplication, QDialogButtonBox, QLabel, QPushButton
 
 from printerpenguin import discovery, __version__
 from printerpenguin.__main__ import application
@@ -35,7 +35,7 @@ async def fake_scan(network, scope, community, version, found, progress, previou
 class WindowTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = application()
+        cls.app = QApplication.instance() or application()
 
     def setUp(self):
         net = discovery.Network("test", "192.168.10.2", IPv4Network("192.168.10.0/24"))

@@ -27,6 +27,7 @@ def icon(name):
         "internet-web-browser": sp.SP_DriveNetIcon,
         "external-link": sp.SP_ArrowForward,
         "view-split-top-bottom": sp.SP_FileDialogDetailedView,
+        "list-add": sp.SP_FileDialogNewFolder,
         "document-export": sp.SP_DialogSaveButton,
         "data-success": sp.SP_DialogApplyButton,
         "data-information": sp.SP_MessageBoxInformation,
