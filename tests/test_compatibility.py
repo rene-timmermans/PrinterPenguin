@@ -62,7 +62,7 @@ class DeviceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((p.color_supported, p.duplex), (False, False))
         self.assertEqual(p.supplies[0].reading, "Onbekend")
         values = {k: v for k, v in p.properties(Language("en")).items() if v}
-        self.assertEqual(values["Print speed"], "150 mm/s")
+        self.assertEqual(values["Maximum speed"], "150 mm/s")
         self.assertEqual(values["Printer languages"], "EZ")
         self.assertEqual((values["MAC address"], values["Uptime"]), ("00:1B:82:00:00:01", "5 d 06:08"))
         self.assertEqual(values["Paper trays"], "STANDARD INBIN · Roll · Unknown")
@@ -83,7 +83,7 @@ class DeviceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((p.firmware, p.model), ("", "ATP-600Pro A2.11.AT6 EZ"))
         self.assertEqual((p.serial, p.color_supported, p.duplex), ("0012300", True, True))
         self.assertEqual(p.extra["Pagina’s/min"], "26")
-        self.assertNotIn("Afdruksnelheid", p.extra)
+        self.assertNotIn("Maximale snelheid", p.extra)
         self.assertEqual((p.extra["Resoluties"], p.extra["Geheugen"], p.extra["Uitvoerlades"]),
                          ("1200 × 600 dpi", "512 MB", "Top tray"))
         self.assertEqual((p.extra["Contactpersoon"], p.extra["MAC-adres"]), ("Service desk", "00:1B:82:00:00:02"))

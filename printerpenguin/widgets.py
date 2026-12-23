@@ -355,18 +355,21 @@ class Details(QScrollArea):
             identity.addWidget(plain(message), 3, 1)
         identity.setColumnStretch(1, 1)
         layout.addLayout(identity, 3)
-        info = QFormLayout()
-        info.setFormAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
+        info = QGridLayout()
+        info.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
         info.setHorizontalSpacing(14)
         info.setVerticalSpacing(4)
-        for key, value in (("IP-adres", p.ip), ("Locatie", p.location), ("Serienummer", p.serial),
-                           ("Teller", t.counter(p.counter)), ("Bron", " · ".join(p.sources)),
-                           ("Laatst gezien", p.seen.strftime("%H:%M:%S"))):
-            info.addRow(t(key), plain(value or "—"))
+        facts = p.highlights(t)
+        rows = (len(facts) + 1) // 2 if len(facts) > 6 else len(facts)
+        for i, (key, value) in enumerate(facts):
+            group, row = divmod(i, rows)
+            label = plain(t(key))
+            info.addWidget(label, row, 2 * group, Qt.AlignmentFlag.AlignRight)
+            info.addWidget(plain(value), row, 2 * group + 1)
         if any(p.properties(t).values()):
             properties = QPushButton(icon("document-properties"), t("Eigenschappen…"))
             properties.clicked.connect(lambda: self.show_properties(p, t))
-            info.addRow("", properties)
+            info.addWidget(properties, rows, 1, Qt.AlignmentFlag.AlignLeft)
         layout.addLayout(info, 3)
         levels = QGridLayout()
         levels.setHorizontalSpacing(10)
