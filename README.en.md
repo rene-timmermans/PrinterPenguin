@@ -47,17 +47,17 @@ Download the package for your system from the latest [release](https://github.co
 Your package manager installs Python, Qt and the other dependencies. Start PrinterPenguin from **Office**
 in the KDE application menu or run `printerpenguin`.
 
-| Distribution | Download 0.6.1 | Install | Uninstall |
+| Distribution | Download 0.6.2 | Install | Uninstall |
 | --- | --- | --- | --- |
-| Arch Linux | [Arch package](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.6.1/printerpenguin-0.6.1-1-any.pkg.tar.zst) | `sudo pacman -U ./printerpenguin-0.6.1-1-any.pkg.tar.zst` | `sudo pacman -R printerpenguin` |
-| Debian 13 and Ubuntu 26.04 | [DEB](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.6.1/printerpenguin_0.6.1-1_all.deb) | `sudo apt install ./printerpenguin_0.6.1-1_all.deb` | `sudo apt remove printerpenguin` |
-| Fedora | [RPM](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.6.1/printerpenguin-0.6.1-1.noarch.rpm) | `sudo dnf install ./printerpenguin-0.6.1-1.noarch.rpm` | `sudo dnf remove printerpenguin` |
+| Arch Linux | [Arch package](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.6.2/printerpenguin-0.6.2-1-any.pkg.tar.zst) | `sudo pacman -U ./printerpenguin-0.6.2-1-any.pkg.tar.zst` | `sudo pacman -R printerpenguin` |
+| Debian 13 and Ubuntu 26.04 | [DEB](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.6.2/printerpenguin_0.6.2-1_all.deb) | `sudo apt install ./printerpenguin_0.6.2-1_all.deb` | `sudo apt remove printerpenguin` |
+| Fedora | [RPM](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.6.2/printerpenguin-0.6.2-1.noarch.rpm) | `sudo dnf install ./printerpenguin-0.6.2-1.noarch.rpm` | `sudo dnf remove printerpenguin` |
 
 Ubuntu requires the *universe* repository. You can also [run from source](docs/source.md).
 
-**Windows 10 and 11 (64-bit)** — Run the [installer](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.6.1/printerpenguin-0.6.1-windows-x64-setup.exe).
+**Windows 10 and 11 (64-bit)** — Run the [installer](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.6.2/printerpenguin-0.6.2-windows-x64-setup.exe).
 It installs for your account by default. Uninstall from **Settings → Apps**.
-For a portable copy, extract the entire [ZIP file](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.6.1/printerpenguin-0.6.1-windows-x64.zip)
+For a portable copy, extract the entire [ZIP file](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.6.2/printerpenguin-0.6.2-windows-x64.zip)
 and open `PrinterPenguin.exe`. Both downloads include Python and Qt. The Windows files are unsigned.
 
 Use `--demo` to try the app with fictional printers and no network traffic.
@@ -67,6 +67,8 @@ Printers that don’t respond to Bonjour, WSD, SNMP or IPP may be missing. Check
 read community in **Settings**.
 
 ## What’s new
+
+**[0.6.2](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.6.2)** The test page also shows the driver and protocol used.
 
 **[0.6.1](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.6.1)** A scan continues when one device sends an unexpected reply. You can turn off scanning at startup.
 
