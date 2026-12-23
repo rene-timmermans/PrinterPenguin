@@ -41,24 +41,29 @@ The [user guide](docs/guide.md) covers keyboard shortcuts, SNMP settings and dat
 
 ## Installation
 
-Download the package for your system from the latest [release](https://github.com/rene-timmermans/PrinterPenguin/releases/latest).
+### Linux
 
-**Linux** — Download the package for your distribution and run the install command in the download folder.
+Download the package for your distribution from the latest [release](https://github.com/rene-timmermans/PrinterPenguin/releases/latest). Run the installation
+command in your downloads folder and replace `<version>` with the version number on the package.
 Your package manager installs Python, Qt and the other dependencies. Start PrinterPenguin from **Office**
 in the KDE application menu or run `printerpenguin`.
 
-| Distribution | Download 0.6.2 | Install | Uninstall |
-| --- | --- | --- | --- |
-| Arch Linux | [Arch package](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.6.2/printerpenguin-0.6.2-1-any.pkg.tar.zst) | `sudo pacman -U ./printerpenguin-0.6.2-1-any.pkg.tar.zst` | `sudo pacman -R printerpenguin` |
-| Debian 13 and Ubuntu 26.04 | [DEB](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.6.2/printerpenguin_0.6.2-1_all.deb) | `sudo apt install ./printerpenguin_0.6.2-1_all.deb` | `sudo apt remove printerpenguin` |
-| Fedora | [RPM](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.6.2/printerpenguin-0.6.2-1.noarch.rpm) | `sudo dnf install ./printerpenguin-0.6.2-1.noarch.rpm` | `sudo dnf remove printerpenguin` |
+| Distribution | Install | Uninstall |
+|---|---|---|
+| Arch Linux | `sudo pacman -U ./printerpenguin-<version>-1-any.pkg.tar.zst` | `sudo pacman -R printerpenguin` |
+| Debian 13 and Ubuntu 26.04 | `sudo apt install ./printerpenguin_<version>-1_all.deb` | `sudo apt remove printerpenguin` |
+| Fedora | `sudo dnf install ./printerpenguin-<version>-1.noarch.rpm` | `sudo dnf remove printerpenguin` |
 
 Ubuntu requires the *universe* repository. You can also [run from source](docs/source.md).
 
-**Windows 10 and 11 (64-bit)** — Run the [installer](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.6.2/printerpenguin-0.6.2-windows-x64-setup.exe).
+### Windows 10 and 11
+
+Download `printerpenguin-<version>-windows-x64-setup.exe` for 64-bit Windows from the latest [release](https://github.com/rene-timmermans/PrinterPenguin/releases/latest) and run it.
 It installs for your account by default. Uninstall from **Settings → Apps**.
-For a portable copy, extract the entire [ZIP file](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.6.2/printerpenguin-0.6.2-windows-x64.zip)
+For a portable copy, extract all of `printerpenguin-<version>-windows-x64.zip`
 and open `PrinterPenguin.exe`. Both downloads include Python and Qt. The Windows files are unsigned.
+
+### First start
 
 Use `--demo` to try the app with fictional printers and no network traffic.
 
@@ -66,7 +71,12 @@ PrinterPenguin scans the local IPv4 network at startup. Use it on a trusted netw
 Printers that don’t respond to Bonjour, WSD, SNMP or IPP may be missing. Check the network range, SNMP version and
 read community in **Settings**.
 
-## What’s new
+## Language
+
+PrinterPenguin is available in Dutch and English and starts in Dutch. Choose another language through
+**Settings → Language / Taal** and click **Apply**.
+
+## What's new
 
 **[0.6.2](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.6.2)** The test page also shows the driver and protocol used.
 
@@ -78,22 +88,7 @@ read community in **Settings**.
 
 **[0.5.0](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.5.0)** See many more properties, including those of label printers and printers that only support WSD. New details include the MAC address, uptime, print speed and scanner status.
 
-**[0.4.0](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.4.0)** Scan printers behind a router and enter several ranges separated by commas. Printers from the system’s print queues are included automatically.
-
-**[0.3.0](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.3.0)** Support for more printers. Inspect additional properties, print a test page and search the built-in manual. **Open printer page** now lines up with the model and status.
-
-**[0.2.1](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.2.1)** You can clear the selection even with a single printer.
-The web buttons now have their own heading in the details panel. Black ink stays black in dark mode.
-In KDE, look for PrinterPenguin under **Office**.
-
-**[0.2.0](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.2.0)** Select a row to see printer details without opening your browser.
-Switch between English and Dutch in **Settings**. PrinterPenguin remembers your choice.
-
-**[0.1.1](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.1.1)** Support for more printers.
-Printer details also show how much space is left in the maintenance cartridge (MC).
-
-**[0.1.0](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.1.0)** The first version brings printers, supplies and alerts together in one window.
-Open a printer’s management page from the list or save the overview as CSV.
+All versions are listed under [releases](https://github.com/rene-timmermans/PrinterPenguin/releases).
 
 ## License
 

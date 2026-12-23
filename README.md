@@ -38,32 +38,41 @@ De [handleiding](docs/handleiding.md) beschrijft de sneltoetsen, SNMP-instelling
 
 ## Installeren
 
-Download het pakket voor jouw systeem bij de nieuwste [release](https://github.com/rene-timmermans/PrinterPenguin/releases/latest).
+### Linux
 
-**Linux** — Download het pakket voor jouw distributie en voer het installatiecommando uit in de downloadmap.
+Download het pakket voor jouw distributie bij de nieuwste [release](https://github.com/rene-timmermans/PrinterPenguin/releases/latest). Voer het
+installatiecommando uit in de downloadmap en vervang `<versie>` door het versienummer op het pakket.
 De pakketbeheerder installeert Python, Qt en de andere benodigde onderdelen. Start PrinterPenguin daarna via
 **Kantoor** in het KDE-toepassingenmenu of met `printerpenguin`.
 
-| Distributie | Download 0.6.2 | Installeren | Verwijderen |
-| --- | --- | --- | --- |
-| Arch Linux | [Arch-pakket](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.6.2/printerpenguin-0.6.2-1-any.pkg.tar.zst) | `sudo pacman -U ./printerpenguin-0.6.2-1-any.pkg.tar.zst` | `sudo pacman -R printerpenguin` |
-| Debian 13 en Ubuntu 26.04 | [DEB](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.6.2/printerpenguin_0.6.2-1_all.deb) | `sudo apt install ./printerpenguin_0.6.2-1_all.deb` | `sudo apt remove printerpenguin` |
-| Fedora | [RPM](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.6.2/printerpenguin-0.6.2-1.noarch.rpm) | `sudo dnf install ./printerpenguin-0.6.2-1.noarch.rpm` | `sudo dnf remove printerpenguin` |
+| Distributie | Installeren | Verwijderen |
+|---|---|---|
+| Arch Linux | `sudo pacman -U ./printerpenguin-<versie>-1-any.pkg.tar.zst` | `sudo pacman -R printerpenguin` |
+| Debian 13 en Ubuntu 26.04 | `sudo apt install ./printerpenguin_<versie>-1_all.deb` | `sudo apt remove printerpenguin` |
+| Fedora | `sudo dnf install ./printerpenguin-<versie>-1.noarch.rpm` | `sudo dnf remove printerpenguin` |
 
 Op Ubuntu is de pakketbron *universe* nodig. Je kunt PrinterPenguin ook
 [vanuit de broncode starten](docs/broncode.md).
 
-**Windows 10 en 11 (64-bit)** — Start het [installatieprogramma](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.6.2/printerpenguin-0.6.2-windows-x64-setup.exe).
+### Windows 10 en 11
+
+Download `printerpenguin-<versie>-windows-x64-setup.exe` voor 64-bit Windows bij de nieuwste [release](https://github.com/rene-timmermans/PrinterPenguin/releases/latest) en start het.
 Standaard installeer je PrinterPenguin voor je eigen account. Verwijderen kan via **Instellingen → Apps**.
-Voor gebruik zonder installatie pak je de [draagbare ZIP](https://github.com/rene-timmermans/PrinterPenguin/releases/download/v0.6.2/printerpenguin-0.6.2-windows-x64.zip)
+Voor gebruik zonder installatie pak je `printerpenguin-<versie>-windows-x64.zip`
 volledig uit en open je `PrinterPenguin.exe`. Python en Qt zijn inbegrepen. De Windows-bestanden zijn niet digitaal ondertekend.
 
-De app start in het Nederlands. Kies via **Instellingen → Taal / Language** een taal en klik op **Toepassen**.
+### Eerste start
+
 Gebruik `--demo` om de app te bekijken met fictieve printers, zonder netwerkverkeer.
 
 Bij het starten scant de app het lokale IPv4-netwerk. Gebruik de app op een vertrouwd netwerk dat je mag beheren. Bij **Instellingen** kun je het scannen bij het starten uitzetten.
 Printers die niet antwoorden op Bonjour, WSD, SNMP of IPP kunnen ontbreken. Kijk dan bij **Instellingen** en controleer
 het netwerkbereik, de SNMP-versie en de leescommunity.
+
+## Taal
+
+PrinterPenguin is er in het Nederlands en Engels en start in het Nederlands. Kies een andere taal via
+**Instellingen → Taal / Language** en klik op **Toepassen**.
 
 ## Wat er nieuw is
 
@@ -77,22 +86,7 @@ het netwerkbereik, de SNMP-versie en de leescommunity.
 
 **[0.5.0](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.5.0)** Bekijk veel meer eigenschappen, ook van labelprinters en printers die alleen WSD ondersteunen. Nieuw zijn onder meer het MAC-adres, de tijd sinds opstarten, de afdruksnelheid en de scannerstatus.
 
-**[0.4.0](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.4.0)** Scan ook printers achter een router en vul meerdere bereiken in, gescheiden door een komma. Printers uit de printerwachtrijen van het systeem komen automatisch mee.
-
-**[0.3.0](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.3.0)** Ondersteuning voor meer printers. Bekijk de extra eigenschappen, druk een testpagina af en doorzoek de ingebouwde handleiding. De tekst **Printerpagina openen** staat links uitgelijnd met het model en de status.
-
-**[0.2.1](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.2.1)** Ook met één printer kun je de selectie opheffen.
-De knoppen voor de printerpagina staan onder een eigen kop in de printerdetails.
-De zwarte inktbalk is nu ook in het donkere thema zwart. In KDE vind je PrinterPenguin onder **Kantoor**.
-
-**[0.2.0](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.2.0)** Selecteer een rij om de printerdetails te bekijken. De browser blijft dicht.
-Via **Instellingen** wissel je direct tussen Nederlands en Engels. PrinterPenguin onthoudt je taalkeuze.
-
-**[0.1.1](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.1.1)** Ondersteuning voor meer printers.
-Bij de printerdetails zie je ook hoeveel ruimte de onderhoudscartridge (MC) nog heeft.
-
-**[0.1.0](https://github.com/rene-timmermans/PrinterPenguin/releases/tag/v0.1.0)** De eerste versie brengt de printerlijst, verbruiksartikelen en meldingen samen in één venster.
-Je kunt vanuit de lijst de beheerpagina openen en het overzicht als CSV bewaren.
+Alle versies staan bij de [releases](https://github.com/rene-timmermans/PrinterPenguin/releases).
 
 ## Licentie
 
