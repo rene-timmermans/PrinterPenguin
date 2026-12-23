@@ -190,7 +190,7 @@ async def capabilities(client, p):
     if pages:
         p.extra["Pagina’s/min"] = str(pages)
     if length:
-        p.extra["Afdruksnelheid"] = f"{length} mm/s"
+        p.extra["Maximale snelheid"] = f"{length} mm/s"
     languages = device.get("CMD") or device.get("COMMAND SET")
     if not languages:
         rows = await client.columns(INTERPRETER, (5,), 16)

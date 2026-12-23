@@ -89,12 +89,16 @@ EN = {
     "Papierladen": "Paper trays",
     "Lade {}": "Tray {}",
     "Resoluties": "Resolutions", "Pagina’s/min": "Pages/min", "Kleurenpagina’s/min": "Colour pages/min",
-    "Afdruksnelheid": "Print speed",
+    "Maximale snelheid": "Maximum speed",
     "Standaardpapier": "Default media", "Beschikbaar papier": "Loaded media",
     "Papierbronnen": "Paper sources", "Bestandsformaten": "Document formats",
     "Papierformaten": "Paper sizes", "Papiersoorten": "Paper types",
     "Printertalen": "Printer languages", "Afwerking": "Finishing", "Afdrukstanden": "Print modes",
     "IPP-versies": "IPP versions", "Organisatie": "Organisation", "Afdeling": "Department",
+    "Ingestelde snelheid": "Speed setting", "Zwarting": "Density", "Afdrukmethode": "Print method",
+    "Labelformaat": "Label size", "Tussenruimte": "Label gap", "Sensortype": "Media sensor",
+    "Na het afdrukken": "After printing", "Afscheuren": "Tear off", "Lostrekken": "Peel off", "Snijden": "Cut",
+    "Netwerkinstellingen": "Network settings",
     "MAC-adres": "MAC address", "Contactpersoon": "Contact", "Tijd sinds opstarten": "Uptime",
     "Geheugen": "Memory", "Uitvoerlades": "Output trays", "Mobiel afdrukken": "Mobile printing",
     "Scannerstatus": "Scanner status", "Scankleuren": "Scan colours", "Scanformaten": "Scan formats",
@@ -247,6 +251,8 @@ class Language:
         number, _, unit = counter.partition(" ")
         if self.code == "en" and unit in ("afdrukken", "vellen"):
             return f"{number.replace('.', ',')} {self(unit)}"
+        if self.code == "en" and unit == "km":
+            return counter.replace(",", ".")
         return counter
 
     def alert(self, message):

@@ -9,7 +9,7 @@ import subprocess
 import sys
 from urllib.parse import urlsplit
 
-from . import bonjour, ipp, mib, multifunction, wsd
+from . import bonjour, ipp, mib, multifunction, tsc, wsd
 from .model import Printer
 
 PRIVATE = tuple(map(IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
@@ -228,6 +228,8 @@ async def inspect(ip, community, version, hint, language="nl", endpoint=None):
     p.web = await ipp.web_protocols(ip)
     if p.web:
         await multifunction.scanner(p)
+    if p.brand == "TSC" and "http" in p.web:
+        await tsc.read(p)
     p.identify()
     return p
 

@@ -147,11 +147,13 @@ class Printer:
 
     PROPERTY_LABELS = ("Firmware", "Opdrachten in wachtrij", "Neemt opdrachten aan",
                        "Afdrukken in kleur", "Dubbelzijdig", "Papierladen",
-                       "Resoluties", "Pagina’s/min", "Kleurenpagina’s/min", "Afdruksnelheid", "Standaardpapier",
+                       "Resoluties", "Pagina’s/min", "Kleurenpagina’s/min", "Maximale snelheid",
+                       "Ingestelde snelheid", "Zwarting", "Afdrukmethode", "Labelformaat", "Tussenruimte", "Sensortype",
+                       "Na het afdrukken", "Standaardpapier",
                        "Beschikbaar papier", "Papierbronnen", "Uitvoerlades", "Papierformaten", "Papiersoorten",
                        "Bestandsformaten", "Printertalen",
                        "Afwerking", "Afdrukstanden", "IPP-versies", "Mobiel afdrukken", "Organisatie", "Afdeling",
-                       "Hostnaam", "MAC-adres", "UUID", "Contactpersoon", "Tijd sinds opstarten", "Geheugen",
+                       "Hostnaam", "MAC-adres", "Netwerkinstellingen", "UUID", "Contactpersoon", "Tijd sinds opstarten", "Geheugen",
                        "Zwart-witafdrukken", "Kleurafdrukken", "Dubbelzijdige afdrukken",
                        "Kopieën", "Kopieën zwart-wit", "Kopieën kleur", "Scans", "Bedieningspaneel", "Scanner",
                        "Scannerversie", "Scannerstatus", "Scannertypen", "Scanresoluties",
@@ -164,10 +166,21 @@ class Printer:
             (tray.name or t("Lade {}").format(i)) + " · " + tray.reading(t)
             for i, tray in enumerate(self.trays, 1))
         values = [self.firmware, self.jobs, *flags, trays]
-        values.extend(t(self.extra[key]) if key == "Scannerstatus" and key in self.extra else self.extra.get(key)
+        values.extend(t(self.extra[key]) if key in ("Scannerstatus", "Na het afdrukken") and key in self.extra else self.extra.get(key)
                       for key in self.PROPERTY_LABELS[len(values):])
         return {t(key): "" if value is None else str(value)
                 for key, value in zip(self.PROPERTY_LABELS, values, strict=True)}
+
+    def highlights(self, t):
+        """The most useful known values for the details panel, without empty rows."""
+        known = self.properties(t)
+        rows = [("Locatie", self.location), ("Serienummer", self.serial), ("Teller", t.counter(self.counter))]
+        rows += [(key, known[t(key)]) for key in (
+            "Firmware", "MAC-adres", "Tijd sinds opstarten", "Labelformaat", "Afdrukmethode", "Maximale snelheid",
+            "Pagina’s/min", "Opdrachten in wachtrij", "Dubbelzijdig", "Resoluties", "Geheugen")]
+        rows = [(key, value) for key, value in rows if value and len(value) <= 40][:7]
+        return [("IP-adres", self.ip), *rows, ("Bron", " · ".join(self.sources)),
+                ("Laatst gezien", self.seen.strftime("%H:%M:%S"))]
 
     def identify(self):
         if not self.brand:

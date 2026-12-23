@@ -21,6 +21,8 @@ De app probeert dezelfde standaardvragen bij elk merk. Een nieuw model kan daard
 
 Labelprinters ondersteunen vaak geen IPP. Merk, model en printertaal leest de app dan uit de IEEE 1284-apparaat-ID via SNMP. HP heeft dat veld vastgelegd, maar ook andere merken beantwoorden het. De snelheid staat in mm/s. Een serienummer met alleen nullen is niet ingesteld en blijft leeg. Een lint waarvan minder dan een millimeter over zou zijn is geen echte meting en toont **Onbekend**.
 
+Bij printers van TSC leest de app ook vier vaste pagina’s van de ingebouwde webserver. Daar staan de netwerknaam, de afgelegde afstand, het labelformaat, de afdrukmethode, de ingestelde snelheid en zwarting en de netwerkinstellingen. Via SNMP geeft de printer die niet door. De app vraagt de pagina’s alleen op en wijzigt niets. De bron is dan **Web**.
+
 ## Aanvullende merkgegevens
 
 Na herkenning via SNMP gebruikt de app het ondernemingsnummer uit sysObjectID of de fabrikant in de apparaatbeschrijving om gerichte, alleen-lezen vragen te kiezen. De [merkprofielen](../printerpenguin/vendors.py) bevatten de numerieke OID’s. De links in de tabel verwijzen naar de gebruikte MIB-beschrijvingen of praktijkvoorbeelden. De resultaten kunnen verschillen tussen productlijnen en firmwareversies.
@@ -48,7 +50,7 @@ WS-Print meldt niveaus als percentage. Van een afvalbak zegt de specificatie nie
 
 **Ctrl+P** opent altijd eerst een voorbeeld. Een geïnstalleerde printer kan via het afdrukvenster van het systeem werken, ook wanneer een eigen stuurprogramma nodig is. Voor rechtstreeks afdrukken controleert de app of de printer IPP Print-Job en PDF of JPEG meldt. Bij JPEG is ook gemelde A4-ondersteuning nodig. Het document wordt uitsluitend na bevestiging naar het eerder geraadpleegde adres gestuurd.
 
-De app gebruikt geen PJL-opdrachten op de ruwe afdrukpoort, leest geen HTML-beheerpagina’s uit en vraagt geen beheerderswachtwoorden. LPD en raw printing worden alleen herkend via Bonjour. SNMPv3, IPv6, USB en bedrijfseigen clouddiensten zijn geen bronnen voor dit overzicht. Apparaten die alleen zulke diensten aanbieden kunnen ontbreken.
+De app gebruikt geen PJL-opdrachten op de ruwe afdrukpoort, vraagt geen beheerderswachtwoorden en leest geen HTML-beheerpagina’s uit, behalve bij labelprinters van TSC. LPD en raw printing worden alleen herkend via Bonjour. SNMPv3, IPv6, USB en bedrijfseigen clouddiensten zijn geen bronnen voor dit overzicht. Apparaten die alleen zulke diensten aanbieden kunnen ontbreken.
 
 ## Wat is getest?
 
