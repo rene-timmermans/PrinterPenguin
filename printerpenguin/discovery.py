@@ -9,7 +9,7 @@ import subprocess
 import sys
 from urllib.parse import urlsplit
 
-from . import bonjour, ipp, mib, multifunction
+from . import bonjour, ipp, mib, multifunction, wsd
 from .model import Printer
 
 PRIVATE = tuple(map(IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
@@ -201,17 +201,16 @@ def interfaces():
     return sorted(found, key=lambda n: n.device != default)
 
 
-async def inspect(ip, community, version, hint, language="nl", wsd=False):
+async def inspect(ip, community, version, hint, language="nl", endpoint=None):
     secure = hint and hint.secure
-    snmp, (attrs, secure) = await asyncio.gather(
+    snmp, (attrs, secure), device = await asyncio.gather(
         mib.probe(ip, community, version),
         ipp.query(ip, hint.resource if hint else "ipp/print", bool(secure),
-                  port=hint.port if hint else 631, language=language))
-    if not snmp and not hint and not attrs and not wsd:
+                  port=hint.port if hint else 631, language=language),
+        wsd.query(ip, endpoint))
+    if not snmp and not hint and not attrs and not device:
         return None
     p = snmp or Printer(ip)
-    if wsd:
-        p.sources.append("WSD")
     if hint:
         p.sources.append("Bonjour")
         p.name = p.name or hint.name
@@ -222,6 +221,8 @@ async def inspect(ip, community, version, hint, language="nl", wsd=False):
         p.duplex = p.duplex if hint.duplex is None else hint.duplex
     if attrs:
         ipp.merge(p, attrs, secure)
+    if device:
+        wsd.merge(p, device)
     if hint:
         p.model = p.model or hint.model
     p.web = await ipp.web_protocols(ip)
@@ -237,16 +238,16 @@ async def scan(network, scope, community, version, on_printer, on_progress, prev
     except ValueError:
         raise ValueError("Ongeldig netwerk") from None
     addresses = {str(ip) for ip in scope.hosts() if str(ip) != network.local}
-    hints, wsd, known = {}, set(), set()
+    hints, endpoints, known = {}, {}, set()
     if scope.is_range:
         # Ranges also include the printers the system already prints to.
         known = await known_printers(network, scope)
         addresses |= known
     on_progress(0, len(addresses))
     if scope.is_range and scope.touches(network.lan):
-        hints, wsd = await asyncio.gather(bonjour.discover(network.local, scope),
-                                         multifunction.discover(network.local, scope))
-    likely = hints.keys() | set(previous) | wsd | known
+        hints, endpoints = await asyncio.gather(bonjour.discover(network.local, scope),
+                                               wsd.discover(network.local, scope))
+    likely = hints.keys() | set(previous) | endpoints.keys() | known
     ordered = sorted(addresses, key=lambda ip: (ip not in likely, IPv4Address(ip)))
     pending = iter(ordered)
     done = 0
@@ -254,7 +255,7 @@ async def scan(network, scope, community, version, on_printer, on_progress, prev
     async def worker():
         nonlocal done
         for addr in pending:
-            printer = await inspect(addr, community, version, hints.get(addr), language, addr in wsd)
+            printer = await inspect(addr, community, version, hints.get(addr), language, endpoints.get(addr))
             if printer:
                 on_printer(printer)
             done += 1

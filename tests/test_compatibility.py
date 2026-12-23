@@ -4,7 +4,7 @@ import struct
 import unittest
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
-from printerpenguin import bonjour, discovery, ipp, mib, multifunction as mfp, printjob, snmp, vendors
+from printerpenguin import bonjour, discovery, ipp, mib, multifunction as mfp, printjob, snmp, vendors, wsd
 from printerpenguin.i18n import Language
 from printerpenguin.model import Printer
 
@@ -32,6 +32,7 @@ class RecordedClient(snmp.Client):
 # Answers of a TSC ATP-600Pro, which supports SNMP but not IPP.
 LABEL_PRINTER = {
     "2.1.1.1.0": b"ATP-600Pro Version: A2.11.AT6 EZ", "2.1.1.2.0": snmp.oid("1.3.6.1.4.1.43564.2.6"),
+    "2.1.1.3.0": 45413528, "2.1.1.4.0": b"", "2.1.2.2.1.3.1": 6, "2.1.2.2.1.6.1": b"\0\x1b\x82\0\0\1", "2.1.2.2.1.8.1": 1,
     "2.1.1.5.0": b"ATP-600Pro", "2.1.25.3.2.1.3.1": b"ATP-600Pro A2.11.AT6 EZ",
     "2.1.25.3.2.1.5.1": 2, "2.1.25.3.5.1.1.1": 3, "2.1.25.3.5.1.2.1": b"\0",
     "2.1.43.5.1.1.16.1": b"Barcode Printer", "2.1.43.5.1.1.17.1": b"0000000000000000",
@@ -63,12 +64,16 @@ class DeviceTests(unittest.IsolatedAsyncioTestCase):
         values = {k: v for k, v in p.properties(Language("en")).items() if v}
         self.assertEqual(values["Print speed"], "150 mm/s")
         self.assertEqual(values["Printer languages"], "EZ")
+        self.assertEqual((values["MAC address"], values["Uptime"]), ("00:1B:82:00:00:01", "5 d 06:08"))
         self.assertEqual(values["Paper trays"], "STANDARD INBIN · Roll · Unknown")
 
     async def test_page_printer_properties(self):
         p = await self.read(LABEL_PRINTER | {
             "2.1.1.1.0": b"Network card Version: 9.1", "2.1.43.5.1.1.17.1": b"0012300",
-            "2.1.43.10.2.1.6.1.1": 4,
+            "2.1.43.10.2.1.6.1.1": 4, "2.1.43.10.2.1.8.1.1": 3,
+            "2.1.43.10.2.1.9.1.1": 600, "2.1.43.10.2.1.10.1.1": 1200,
+            "2.1.1.4.0": b"Service desk", "2.1.25.2.2.0": 524288, "2.1.43.9.2.1.7.1.1": b"Top tray",
+            "2.1.2.2.1.8.1": 2, "2.1.2.2.1.3.2": 71, "2.1.2.2.1.6.2": b"\0\x1b\x82\0\0\2", "2.1.2.2.1.8.2": 1,
             "2.1.43.13.4.1.2.1.1": 8, "2.1.43.13.4.1.4.1.1": 1560,
             "2.1.43.13.4.1.2.1.2": 8, "2.1.43.13.4.1.4.1.2": 780, "2.1.43.13.4.1.9.1.2": 3,
             "2.1.43.15.1.1.5.1.2": b"PCL", "2.1.43.11.1.1.9.1.1": 0,
@@ -79,6 +84,9 @@ class DeviceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((p.serial, p.color_supported, p.duplex), ("0012300", True, True))
         self.assertEqual(p.extra["Pagina’s/min"], "26")
         self.assertNotIn("Afdruksnelheid", p.extra)
+        self.assertEqual((p.extra["Resoluties"], p.extra["Geheugen"], p.extra["Uitvoerlades"]),
+                         ("1200 × 600 dpi", "512 MB", "Top tray"))
+        self.assertEqual((p.extra["Contactpersoon"], p.extra["MAC-adres"]), ("Service desk", "00:1B:82:00:00:02"))
         self.assertEqual(p.extra["Printertalen"], "EZ, PCL")
         self.assertEqual(p.supplies[0].reading, "0%")  # A real zero stays zero
 
@@ -93,6 +101,7 @@ class DeviceTests(unittest.IsolatedAsyncioTestCase):
         found = Printer("192.0.2.1", color_supported=False, duplex=True)
         with patch.object(discovery.mib, "probe", AsyncMock(return_value=found)), \
                 patch.object(discovery.ipp, "query", AsyncMock(return_value=({}, False))), \
+                patch.object(wsd, "query", AsyncMock(return_value=None)), \
                 patch.object(discovery.ipp, "web_protocols", AsyncMock(return_value=())):
             hint.name = "Label"
             p = await discovery.inspect("192.0.2.1", "public", 0, hint)
@@ -195,26 +204,29 @@ class DeviceTests(unittest.IsolatedAsyncioTestCase):
 
     def test_wsd_type_and_correlation(self):
         message = "urn:uuid:abc"
-        body = (f'<s:Envelope xmlns:s="{mfp.SOAP}" xmlns:a="{mfp.ADDRESSING}" xmlns:d="{mfp.DISCOVERY}" '
-                f'xmlns:x="{mfp.PRINT}"><s:Header><a:RelatesTo>{message}</a:RelatesTo></s:Header>'
+        body = (f'<s:Envelope xmlns:s="{wsd.SOAP}" xmlns:a="{wsd.ADDRESSING}" xmlns:d="{wsd.DISCOVERY}" '
+                f'xmlns:x="{wsd.PRINT}"><s:Header><a:RelatesTo>{message}</a:RelatesTo></s:Header>'
                 '<s:Body><d:ProbeMatches><d:ProbeMatch><d:Types>x:PrintDeviceType</d:Types>'
                 '</d:ProbeMatch></d:ProbeMatches></s:Body></s:Envelope>').encode()
-        self.assertTrue(mfp.is_printer(body, message))
-        self.assertFalse(mfp.is_printer(body, "other"))
-        self.assertFalse(mfp.is_printer(body.replace(b"PrintDevice", b"ScanDevice"), message))
-        self.assertFalse(mfp.is_printer(b"<!DOCTYPE html>" + body, message))
-        self.assertFalse(mfp.is_printer(mfp.probe(message), message))
+        ip = "192.0.2.3"
+        self.assertEqual(wsd.parse_match(body, message, ip), wsd.Endpoint(""))
+        self.assertIsNone(wsd.parse_match(body, "other", ip))
+        self.assertIsNone(wsd.parse_match(body.replace(b"PrintDevice", b"ScanDevice"), message, ip))
+        self.assertIsNone(wsd.parse_match(b"<!DOCTYPE html>" + body, message, ip))
+        self.assertIsNone(wsd.parse_match(wsd.probe(message), message, ip))
 
     def test_escl_without_overwriting_printer(self):
         p = Printer("192.0.2.3", serial="original")
         data = b"""<s:ScannerCapabilities xmlns:s="http://schemas.hp.com/imaging/escl/2011/05/03">
           <s:Version>2.6</s:Version><s:MakeAndModel>Office</s:MakeAndModel><s:SerialNumber>other</s:SerialNumber>
           <s:Platen><s:DiscreteResolution><s:XResolution>300</s:XResolution><s:YResolution>300</s:YResolution>
-          </s:DiscreteResolution></s:Platen><s:Adf><s:AdfDuplexInputCaps/></s:Adf></s:ScannerCapabilities>"""
+          </s:DiscreteResolution><s:ColorMode>RGB24</s:ColorMode>
+          <s:DocumentFormat>application/pdf</s:DocumentFormat></s:Platen><s:Adf><s:AdfDuplexInputCaps/></s:Adf></s:ScannerCapabilities>"""
         self.assertTrue(mfp.capabilities(p, data))
         self.assertEqual((p.serial, p.model, p.sources), ("original", "Office", ["eSCL"]))
         self.assertEqual(p.extra["Scanresoluties"], "300 × 300 dpi")
         self.assertIn("AdfDuplex", p.extra["Scannertypen"])
+        self.assertEqual((p.extra["Scankleuren"], p.extra["Scanformaten"]), ("RGB24", "application/pdf"))
         self.assertFalse(mfp.capabilities(p, b"<html/>"))
 
     async def test_only_one_explicit_job_no_redirect_or_retry(self):

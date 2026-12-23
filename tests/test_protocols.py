@@ -6,7 +6,7 @@ import types
 import unittest
 from unittest.mock import patch, AsyncMock
 
-from printerpenguin import bonjour, discovery, ipp, mib, snmp, multifunction
+from printerpenguin import bonjour, discovery, ipp, mib, snmp, multifunction, wsd
 from printerpenguin.i18n import Language
 from printerpenguin.model import Printer, Supply
 
@@ -318,8 +318,9 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         found, progress = [], []
         with patch.object(discovery, "known_printers", AsyncMock(return_value=set())), \
                 patch.object(bonjour, "discover", AsyncMock(return_value=hints)), \
-                patch.object(multifunction, "discover", AsyncMock(return_value=set())), \
+                patch.object(wsd, "discover", AsyncMock(return_value={})), \
                 patch.object(mib, "probe", AsyncMock(return_value=None)), \
+                patch.object(wsd, "query", AsyncMock(return_value=None)), \
                 patch.object(ipp, "query", AsyncMock(return_value=({}, False))), \
                 patch.object(ipp, "web_protocols", AsyncMock(return_value=())):
             await discovery.scan(net, net.lan, "public", 1, found.append, lambda *a: progress.append(a))
@@ -332,12 +333,13 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         scope = net.scope("10.0.108.0/30")
         with patch.object(discovery, "known_printers", AsyncMock(return_value=set())), \
                 patch.object(bonjour, "discover", AsyncMock()) as mdns, \
-                patch.object(multifunction, "discover", AsyncMock()) as wsd, \
+                patch.object(wsd, "discover", AsyncMock()) as probe, \
                 patch.object(mib, "probe", AsyncMock(return_value=None)), \
+                patch.object(wsd, "query", AsyncMock(return_value=None)), \
                 patch.object(ipp, "query", AsyncMock(return_value=({}, False))) as query:
             await discovery.scan(net, scope, "public", 1, lambda p: None, lambda *a: None)
         mdns.assert_not_called()
-        wsd.assert_not_called()
+        probe.assert_not_called()
         self.assertEqual(sorted(c.args[0] for c in query.call_args_list), ["10.0.108.1", "10.0.108.2"])
 
     async def test_scan_adds_known_printers_to_ranges_only(self):
@@ -345,8 +347,9 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         progress = []
         with patch.object(discovery, "known_printers", AsyncMock(return_value={"10.0.108.1"})) as known, \
                 patch.object(bonjour, "discover", AsyncMock(return_value={})), \
-                patch.object(multifunction, "discover", AsyncMock(return_value=set())), \
+                patch.object(wsd, "discover", AsyncMock(return_value={})), \
                 patch.object(mib, "probe", AsyncMock(return_value=None)), \
+                patch.object(wsd, "query", AsyncMock(return_value=None)), \
                 patch.object(ipp, "query", AsyncMock(return_value=({}, False))) as query:
             await discovery.scan(net, net.scope(), "public", 1, lambda p: None, lambda *a: progress.append(a))
             self.assertEqual(query.call_args_list[0].args[0], "10.0.108.1")
@@ -358,6 +361,7 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
     async def test_web_only_on_printers(self):
         with patch.object(multifunction, "scanner", AsyncMock()), \
                 patch.object(mib, "probe", AsyncMock(return_value=None)), \
+                patch.object(wsd, "query", AsyncMock(return_value=None)), \
                 patch.object(ipp, "query", AsyncMock(return_value=({}, False))), \
                 patch.object(ipp, "web_protocols", AsyncMock(return_value=("http",))) as web:
             self.assertIsNone(await discovery.inspect("192.0.2.7", "public", 1, None))

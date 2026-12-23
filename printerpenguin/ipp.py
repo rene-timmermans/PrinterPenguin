@@ -5,7 +5,7 @@ import ssl
 import struct
 from urllib.parse import quote
 
-from .model import Supply, Tray, clean, device_id, color_name
+from .model import Supply, Tray, clean, device_id, color_name, known_serial, uptime
 
 CORE = (
     "printer-name", "printer-info", "printer-location", "printer-make-and-model",
@@ -28,6 +28,8 @@ ATTRIBUTES = CORE + (
     "printer-serial-number", "printer-firmware-string-version",
     "queued-job-count", "printer-is-accepting-jobs", "color-supported", "sides-supported",
     "printer-alert-description", "printer-dns-sd-name", "operations-supported",
+    "printer-output-tray", "printer-up-time", "ipp-features-supported", "mopria-certified",
+    "printer-firmware-version",
 ) + tuple(DETAILS)
 REASONS = {
     "media-empty": "Papier op", "media-needed": "Papier nodig", "media-low": "Papier bijna op",
@@ -35,7 +37,8 @@ REASONS = {
     "toner-low": "Toner of inkt bijna op", "toner-empty": "Toner of inkt op",
     "marker-supply-low": "Toner of inkt bijna op", "marker-supply-empty": "Toner of inkt op",
     "marker-waste-almost-full": "Afvalbak bijna vol", "marker-waste-full": "Afvalbak vol",
-    "paused": "Onderbroken", "output-area-full": "Uitvoerlade vol", "offline": "Printer offline",
+    "paused": "Onderbroken", "output-area-full": "Uitvoerlade vol",
+    "output-area-almost-full": "Uitvoerlade bijna vol", "offline": "Printer offline",
     "input-tray-missing": "Invoerlade ontbreekt", "output-tray-missing": "Uitvoerlade ontbreekt",
     "connecting-to-device": "Verbinding maken", "shutdown": "Uitgeschakeld",
     "printer-stopped": "Printer gestopt", "cups-pki-invalid": "Ongeldig certificaat",
@@ -104,7 +107,7 @@ def parse_ipp(body):
             if start + 2 + length != len(raw):
                 continue
             value = clean(raw[start+2:])
-        elif tag == 0x30 and name in ("printer-supply", "printer-input-tray"):
+        elif tag == 0x30 and name in ("printer-supply", "printer-input-tray", "printer-output-tray"):
             value = raw[:2048].decode("utf-8", "replace")
         else:
             value = clean(raw)
@@ -275,7 +278,8 @@ def supply_kind(value):
     return {"toner": "Toner", "tonercartridge": "Toner", "ink": "Inkt",
             "inkcartridge": "Inkt", "inkribbon": "Inktlint", "opc": "Drum",
             "developer": "Ontwikkelaar", "fuser": "Fuser", "transferunit": "Transferunit",
-            "wastetoner": "Afvaltoner", "wasteink": "Afvalinkt"}.get(key, value or "Cartridge")
+            "wastetoner": "Afvaltoner", "wasteink": "Afvalinkt",
+            "fuseroil": "Fuserolie", "wax": "Was", "wastewax": "Afvalwas", "staples": "Nietjes"}.get(key, value or "Cartridge")
 
 
 def add_supplies(p, readings):
@@ -303,12 +307,13 @@ def merge(p, attrs, secure=False):
     p.sources.append("IPPS" if secure else "IPP")
     device = device_id(item("printer-device-id"))
     p.brand = device.get("MFG") or device.get("MANUFACTURER") or p.brand
-    p.serial = (p.serial or clean(item("printer-serial-number")) or device.get("SN")
-                or device.get("SERN") or device.get("SERIALNUMBER") or "")
+    p.serial = p.serial or known_serial(clean(item("printer-serial-number")) or device.get("SN")
+                                        or device.get("SERN") or device.get("SERIALNUMBER") or "")
     p.name = p.name or clean(item("printer-info")) or clean(item("printer-name")) or clean(item("printer-dns-sd-name"))
     p.model = clean(item("printer-make-and-model")) or device.get("MDL") or device.get("MODEL") or p.model
     p.location = p.location or clean(item("printer-location"))
-    p.firmware = clean(item("printer-firmware-string-version")) or p.firmware
+    p.firmware = (clean(item("printer-firmware-string-version")) or p.firmware
+                  or clean(item("printer-firmware-version")))
     for key, title in DETAILS.items():
         values = [str(v) for v in attrs.get(key, []) if isinstance(v, (str, int)) and v != ""]
         if values:
@@ -316,6 +321,17 @@ def merge(p, attrs, secure=False):
     commands = device.get("CMD") or device.get("COMMAND SET")
     if commands:
         p.extra["Printertalen"] = commands
+    bins = [fields(raw).get("name", "") for raw in attrs.get("printer-output-tray", [])]
+    if any(bins):
+        p.extra["Uitvoerlades"] = ", ".join(dict.fromkeys(filter(None, bins)))
+    if uptime(item("printer-up-time")):
+        p.extra.setdefault("Tijd sinds opstarten", uptime(item("printer-up-time")))
+    mobile = [f"AirPrint {f.partition('-')[2]}" for f in attrs.get("ipp-features-supported", [])
+              if isinstance(f, str) and re.fullmatch(r"airprint-[0-9.]+", f)]
+    if clean(item("mopria-certified")):
+        mobile.append("Mopria " + clean(item("mopria-certified")))
+    if mobile:
+        p.extra["Mobiel afdrukken"] = ", ".join(mobile)
     media = attrs.get("media-supported", [])
     p.a4 = any("iso_a4_210x297mm" in attrs.get(k, []) for k in ("media-supported", "media-default", "media-ready"))
     formats = attrs.get("document-format-supported", [])
