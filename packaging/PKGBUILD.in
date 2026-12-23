@@ -6,7 +6,9 @@ arch=('any')
 url='https://github.com/rene-timmermans/PrinterPenguin'
 license=('GPL-3.0-or-later')
 depends=('python>=3.11' 'pyside6>=6.6' 'iproute2' 'xdg-utils')
-optdepends=('breeze-icons: KDE toolbar icons')
+optdepends=('breeze-icons: KDE toolbar icons'
+            'cups: install printers'
+            'polkit: install printers')
 source=("printerpenguin-${pkgver}.tar.gz")
 sha256sums=('@SHA256@')
 

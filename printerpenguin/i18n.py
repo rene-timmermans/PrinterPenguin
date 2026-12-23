@@ -34,6 +34,34 @@ EN = {
     "Elke {} min opnieuw scannen": "Scan every {} min",
     "Printerpagina openen": "Open printer page",
     "Printerdetails": "Printer details",
+    "Printer installeren…": "Install printer…", "Printer installeren": "Install printer",
+    "Installeren": "Install", "Naam van de wachtrij": "Queue name", "Verbinding": "Connection",
+    "Instellen als mijn standaardprinter": "Set as my default printer",
+    "Printerdrivers zoeken…": "Looking for printer drivers…",
+    "Zonder driver via IPP (aanbevolen)": "Driverless via IPP (recommended)",
+    "Kies een driver…": "Choose a driver…", "PPD-bestand kiezen…": "Choose PPD file…",
+    "Geen driver: gegevens onbewerkt doorsturen": "No driver: pass data through unchanged",
+    "Deze printer is al geïnstalleerd als {}. Je voegt een extra wachtrij toe.":
+        "This printer is already installed as {}. You are adding another queue.",
+    "Er is geen passende driver gevonden. Installeer de driver van de fabrikant of kies een "
+    "PPD-bestand. Onbewerkt doorsturen werkt alleen met programma’s die de printertaal zelf "
+    "maken, zoals labelsoftware.":
+        "No suitable driver was found. Install the manufacturer’s driver or choose a PPD file. "
+        "Passing data through unchanged only works with programs that produce the printer’s own "
+        "language, such as label software.",
+    "Gebruik letters, cijfers, punten, streepjes en underscores, zonder spaties.":
+        "Use letters, digits, dots, hyphens and underscores, without spaces.",
+    "Deze naam is al in gebruik.": "This name is already in use.",
+    "Verbinding met de printer controleren…": "Checking the connection to the printer…",
+    "De printer antwoordt niet op poort {}.": "The printer does not respond on port {}.",
+    "Printer toevoegen. Vul zo nodig je wachtwoord in…": "Adding the printer. Enter your password if asked…",
+    "Geen toestemming gekregen. Er is niets geïnstalleerd.": "Permission was not granted. Nothing was installed.",
+    "Installeren mislukt.": "Installation failed.", "{} is niet gevonden.": "{} was not found.",
+    "{} is geïnstalleerd als {}": "{} is installed as {}",
+    "IP-adres {} gekopieerd. Kies in het Windows-venster voor een TCP/IP-adres.":
+        "IP address {} copied. Choose a TCP/IP address in the Windows wizard.",
+    "Kon het Windows-venster niet openen. IP-adres {} is gekopieerd.":
+        "Could not open the Windows wizard. IP address {} was copied.",
     "Exporteren…": "Export…",
     "Instellingen…": "Settings…",
     "Netwerken vernieuwen": "Refresh networks",

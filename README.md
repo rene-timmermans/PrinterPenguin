@@ -30,6 +30,7 @@ naast elkaar zien. Klik op een rij om de details van die printer te bekijken.
 - Zoek op naam, merk, locatie of IP-adres en exporteer het gefilterde overzicht naar CSV.
 - Bekijk bij **Eigenschappen…** de papierladen, firmware, wachtrij, dubbelzijdige afdrukmogelijkheden en scannerfuncties. Welke gegevens je ziet, verschilt [per merk en model](docs/printers.md).
 - Open met **Ctrl+P** een [testpagina](docs/testpagina.png) met logo, opdrachtgegevens en kleur- en lijnproeven. Druk af via het systeem of rechtstreeks met IPP, of sla de pagina op als PDF.
+- Installeer een gevonden printer met **Ctrl+I**. Op Linux kan dat via IPP zonder driver of met een passende driver. Op Windows opent het venster van Windows zelf.
 - Open met **F1** de [doorzoekbare handleiding](docs/handleiding.png) met inhoudsopgave en knoppen voor het vorige en volgende onderwerp.
 
 De [handleiding](docs/handleiding.md) beschrijft de sneltoetsen, SNMP-instellingen en de gegevens uit de

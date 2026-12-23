@@ -35,6 +35,17 @@ Selecteer een printer en klik op **Testpagina…** of druk op **Ctrl+P**. Contro
 
 Een bevestiging betekent dat de printer de opdracht heeft aangenomen. Controleer bij twijfel eerst de wachtrij. De app verstuurt een opdracht nooit automatisch opnieuw.
 
+## Een printer installeren
+
+Selecteer een printer en klik op **Printer installeren…** of druk op **Ctrl+I**. De app vult de naam, locatie en verbinding in.
+
+- **Zonder driver via IPP** is de aanbevolen keuze bij printers die dat ondersteunen. Andere printers hebben een driver nodig. De app toont de geïnstalleerde drivers die bij het merk en modelnummer passen. Je kunt ook een PPD-bestand van de fabrikant kiezen.
+- **Geen driver** stuurt gegevens onbewerkt door. Dat werkt alleen met programma’s die de printertaal zelf maken, zoals labelsoftware. CUPS wil deze mogelijkheid in een latere versie verwijderen.
+- Het systeem vraagt om een beheerderswachtwoord. PrinterPenguin ziet dat wachtwoord niet. Een bestaande wachtrij wordt nooit overschreven.
+- Op Windows kopieert de app het IP-adres en opent het venster van Windows om een printer toe te voegen. Kies daar voor een TCP/IP-adres en plak het adres.
+
+Op Linux zijn CUPS en polkit nodig. Verwijderen kan via de printerinstellingen van je systeem.
+
 ## Inkt, toner en onderhoud
 
 - **Verbruiksartikelen** laat per artikel het type, de kleur, het niveau en de omschrijving zien. Bij een opvangbak geeft de balk de vrije ruimte aan. ‘Aanwezig’ betekent dat er voorraad is zonder bekend getal. ‘Onbekend’ betekent dat de printer geen bruikbare waarde opgeeft.
@@ -59,6 +70,7 @@ Typ een naam, merk, locatie of IP-adres in de filterbalk. Combineer dit met het 
 | F5 / Esc | Scannen / stoppen |
 | Ctrl+R | Automatisch scannen aan of uit |
 | Ctrl+P | Testpagina bekijken, afdrukken of opslaan |
+| Ctrl+I | Geselecteerde printer installeren |
 | Ctrl+F | Zoeken |
 | Ctrl+1, 2 of 3 | Tabblad kiezen |
 | Enter of Ctrl+O | Printerpagina openen |

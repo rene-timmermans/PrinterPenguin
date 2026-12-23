@@ -33,6 +33,7 @@ network side by side. Select a row to see the printer’s details.
 - Search by name, brand, location or IP address and export the filtered list to CSV.
 - Open **Properties…** for tray levels, firmware, queue status, duplex and scanner capabilities. Available data varies [by make and model](docs/printers.md).
 - Press **Ctrl+P** to preview a [test page](docs/test-page.png) with the logo, job details, colour patches and line patterns. Print via the system or directly over IPP, or save a PDF.
+- Install a printer you found with **Ctrl+I**. Linux uses IPP without a driver or a matching driver. On Windows the system’s own wizard opens.
 - Press **F1** for a [searchable manual](docs/manual.png) with a table of contents and previous and next buttons.
 
 The [user guide](docs/guide.md) covers keyboard shortcuts, SNMP settings and data from the
