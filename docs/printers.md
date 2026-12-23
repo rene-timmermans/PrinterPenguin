@@ -11,10 +11,14 @@ De app probeert dezelfde standaardvragen bij elk merk. Een nieuw model kan daard
 | Bron | Wat de app ermee doet |
 | --- | --- |
 | [Bonjour / DNS-SD](https://www.rfc-editor.org/rfc/rfc6763.html) en [WS-Discovery](https://learn.microsoft.com/en-us/windows/win32/wsdapi/probematches-message) | Bonjour kan naam, merk, model, locatie, kleur, duplex en het IPP-pad melden. De app herkent ook LPD- en datastream-aankondigingen. WSD zoekt uitsluitend naar printers en gebruikt alleen het lokale afzenderadres. Beide zoekmethoden worden overgeslagen bij één handmatig adres. |
-| [Printer-MIB](https://www.rfc-editor.org/rfc/rfc3805.html), [Host Resources](https://www.rfc-editor.org/rfc/rfc2790.html) en [ENTITY-MIB](https://www.rfc-editor.org/rfc/rfc6933.html) | SNMPv1 of v2c leest onder meer serienummer, status, foutbits, tekst van het bedieningspaneel, tellers, papierladen, verbruiksartikelen, firmware en model. De app volgt de tabelindexen van het apparaat. |
+| [Printer-MIB](https://www.rfc-editor.org/rfc/rfc3805.html), [Host Resources](https://www.rfc-editor.org/rfc/rfc2790.html) en [ENTITY-MIB](https://www.rfc-editor.org/rfc/rfc6933.html) | SNMPv1 of v2c leest onder meer serienummer, status, foutbits, tekst van het bedieningspaneel, tellers, papierladen, verbruiksartikelen, firmware en model. Ook kleur, dubbelzijdig, printertalen en snelheid komen hieruit als de printer geen IPP kent. De app volgt de tabelindexen van het apparaat. |
 | [IPP en IPPS](https://www.rfc-editor.org/rfc/rfc8011.html) | Get-Printer-Attributes vraagt om apparaatidentificatie, de wachtrijgrootte, beschikbare media, afdrukstanden, snelheden, resoluties, afwerking en [andere printerattributen](https://www.iana.org/assignments/ipp-registrations/ipp-registrations.xhtml). Openstaande documenten en gebruikersnamen worden niet opgevraagd. |
 | [PWG 5100.13](https://ftp.pwg.org/pub/pwg/candidates/cs-ippnodriver20-20230301-5100.13.pdf) en CUPS | Via IPP leest de app zowel printer-input-tray en printer-supply als de marker-velden. Een bekende meting kan een ontbrekende SNMP-waarde aanvullen. Bij een afvalreservoir toont de app de resterende ruimte. |
 | [eSCL / AirScan](https://github.com/OpenPrinting/go-mfp/blob/master/proto/escl/scannercapabilities.go) | Bij herkende printers vraagt de app via HTTP(S) op poort 443 of 80 om ScannerCapabilities. Een multifunctional kan model, serienummer, scannerprotocol, glasplaat, documentinvoer en scanresoluties melden. |
+
+## Labelprinters
+
+Labelprinters ondersteunen vaak geen IPP. Merk, model en printertaal leest de app dan uit de IEEE 1284-apparaat-ID via SNMP. HP heeft dat veld vastgelegd, maar ook andere merken beantwoorden het. De snelheid staat in mm/s. Een serienummer met alleen nullen is niet ingesteld en blijft leeg. Een lint waarvan minder dan een millimeter over zou zijn is geen echte meting en toont **Onbekend**.
 
 ## Aanvullende merkgegevens
 
@@ -45,4 +49,4 @@ De app gebruikt geen PJL-opdrachten op de ruwe afdrukpoort, leest geen HTML-behe
 
 ## Wat is getest?
 
-Voor versie 0.3.0 zijn IPP en eSCL uitgelezen op een echte multifunctional. Die gaf onder meer zes inkttanks, een onderhoudscartridge, twee papierbronnen, firmware, wachtrijstatus, papierformaten en scanresoluties door. Voor de [overige protocolvarianten](../tests/test_protocols.py) en [elf merkprofielen](../tests/test_compatibility.py) zijn gesimuleerde antwoorden gebruikt. PDF, JPEG en de afdrukopdracht zijn gecontroleerd zonder een fysieke afdruk te maken. Een test met gesimuleerde antwoorden geeft geen garantie dat elk apparaat van dat merk die gegevens doorgeeft.
+Voor versie 0.3.0 zijn IPP en eSCL uitgelezen op een echte multifunctional. Die gaf onder meer zes inkttanks, een onderhoudscartridge, twee papierbronnen, firmware, wachtrijstatus, papierformaten en scanresoluties door. SNMP zonder IPP is uitgelezen op een echte labelprinter, een TSC ATP-600Pro. Voor de [overige protocolvarianten](../tests/test_protocols.py) en [elf merkprofielen](../tests/test_compatibility.py) zijn gesimuleerde antwoorden gebruikt. PDF, JPEG en de afdrukopdracht zijn gecontroleerd zonder een fysieke afdruk te maken. Een test met gesimuleerde antwoorden geeft geen garantie dat elk apparaat van dat merk die gegevens doorgeeft.

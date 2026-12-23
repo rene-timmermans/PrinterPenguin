@@ -2,9 +2,10 @@
 import asyncio
 import struct
 import unittest
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
-from printerpenguin import bonjour, ipp, multifunction as mfp, printjob, snmp, vendors
+from printerpenguin import bonjour, discovery, ipp, mib, multifunction as mfp, printjob, snmp, vendors
+from printerpenguin.i18n import Language
 from printerpenguin.model import Printer
 
 
@@ -12,7 +13,91 @@ def success(*fields):
     return struct.pack(">BBHI", 1, 1, 0, 1) + b"\x04" + b"".join(ipp.field(*f) for f in fields) + b"\x03"
 
 
+class RecordedClient(snmp.Client):
+    """Answers from a table instead of the network."""
+    def __init__(self, records):
+        self.data = {snmp.oid("1.3.6.1." + key): value for key, value in records.items()}
+        self.responded = True
+        self.sock = MagicMock()
+
+    async def query(self, keys, next_entry=True, timeout=0.85):
+        found = {}
+        for key in keys:
+            name = min((k for k in self.data if k > key), default=None) if next_entry else key
+            if name in self.data:
+                found[key] = (name, self.data[name])
+        return found
+
+
+# Answers of a TSC ATP-600Pro, which supports SNMP but not IPP.
+LABEL_PRINTER = {
+    "2.1.1.1.0": b"ATP-600Pro Version: A2.11.AT6 EZ", "2.1.1.2.0": snmp.oid("1.3.6.1.4.1.43564.2.6"),
+    "2.1.1.5.0": b"ATP-600Pro", "2.1.25.3.2.1.3.1": b"ATP-600Pro A2.11.AT6 EZ",
+    "2.1.25.3.2.1.5.1": 2, "2.1.25.3.5.1.1.1": 3, "2.1.25.3.5.1.2.1": b"\0",
+    "2.1.43.5.1.1.16.1": b"Barcode Printer", "2.1.43.5.1.1.17.1": b"0000000000000000",
+    "2.1.43.8.2.1.8.1.1": 4, "2.1.43.8.2.1.9.1.1": -1, "2.1.43.8.2.1.10.1.1": -2,
+    "2.1.43.8.2.1.12.1.1": b"", "2.1.43.8.2.1.13.1.1": b"STANDARD INBIN", "2.1.43.8.2.1.21.1.1": b"Roll",
+    "2.1.43.10.2.1.3.1.1": 9, "2.1.43.10.2.1.4.1.1": 400000000, "2.1.43.10.2.1.6.1.1": 1,
+    "2.1.43.11.1.1.3.1.1": 1, "2.1.43.11.1.1.4.1.1": 3, "2.1.43.11.1.1.5.1.1": 13,
+    "2.1.43.11.1.1.6.1.1": b"Black Ribbon", "2.1.43.11.1.1.7.1.1": 4,
+    "2.1.43.11.1.1.8.1.1": 300000000, "2.1.43.11.1.1.9.1.1": 40, "2.1.43.12.1.1.4.1.1": b"black",
+    "2.1.43.13.4.1.2.1.1": 4, "2.1.43.13.4.1.4.1.1": 540000000, "2.1.43.13.4.1.9.1.1": 5,
+    "2.1.43.15.1.1.5.1.1": b"EZ", "2.1.43.16.5.1.2.1.1": b"Online",
+    "4.1.11.2.3.9.1.1.7.0": b"MANUFACTURER:TSC;COMMAND SET:EZ;MODEL:ATP-600Pro;CLASS:PRINTER;",
+}
+
+
 class DeviceTests(unittest.IsolatedAsyncioTestCase):
+    async def read(self, records):
+        with patch.object(mib, "Client", lambda *args: RecordedClient(records)):
+            p = await mib.probe("192.0.2.1", "public", 0)
+        p.identify()
+        return p
+
+    async def test_label_printer_without_ipp(self):
+        p = await self.read(LABEL_PRINTER)
+        self.assertEqual((p.name, p.brand, p.model), ("Barcode Printer", "TSC", "ATP-600Pro"))
+        self.assertEqual((p.firmware, p.serial, p.counter), ("A2.11.AT6", "", ""))
+        self.assertEqual((p.color_supported, p.duplex), (False, False))
+        self.assertEqual(p.supplies[0].reading, "Onbekend")
+        values = {k: v for k, v in p.properties(Language("en")).items() if v}
+        self.assertEqual(values["Print speed"], "150 mm/s")
+        self.assertEqual(values["Printer languages"], "EZ")
+        self.assertEqual(values["Paper trays"], "STANDARD INBIN · Roll · Unknown")
+
+    async def test_page_printer_properties(self):
+        p = await self.read(LABEL_PRINTER | {
+            "2.1.1.1.0": b"Network card Version: 9.1", "2.1.43.5.1.1.17.1": b"0012300",
+            "2.1.43.10.2.1.6.1.1": 4,
+            "2.1.43.13.4.1.2.1.1": 8, "2.1.43.13.4.1.4.1.1": 1560,
+            "2.1.43.13.4.1.2.1.2": 8, "2.1.43.13.4.1.4.1.2": 780, "2.1.43.13.4.1.9.1.2": 3,
+            "2.1.43.15.1.1.5.1.2": b"PCL", "2.1.43.11.1.1.9.1.1": 0,
+            "4.1.11.2.3.9.1.1.7.0": b"",
+        })
+        # A version of something else than the printer is not its firmware.
+        self.assertEqual((p.firmware, p.model), ("", "ATP-600Pro A2.11.AT6 EZ"))
+        self.assertEqual((p.serial, p.color_supported, p.duplex), ("0012300", True, True))
+        self.assertEqual(p.extra["Pagina’s/min"], "26")
+        self.assertNotIn("Afdruksnelheid", p.extra)
+        self.assertEqual(p.extra["Printertalen"], "EZ, PCL")
+        self.assertEqual(p.supplies[0].reading, "0%")  # A real zero stays zero
+
+    async def test_optional_properties_do_not_delay_the_result(self):
+        with patch.object(mib, "capabilities", AsyncMock(side_effect=TimeoutError)):
+            p = await self.read(LABEL_PRINTER)
+        self.assertEqual((p.state, p.alerts), ("Gereed", []))
+
+    async def test_announcement_keeps_snmp_properties(self):
+        hint = MagicMock(secure=False, resource="ipp/print", port=631, color=None, duplex=None,
+                         location="", brand="", model="")
+        found = Printer("192.0.2.1", color_supported=False, duplex=True)
+        with patch.object(discovery.mib, "probe", AsyncMock(return_value=found)), \
+                patch.object(discovery.ipp, "query", AsyncMock(return_value=({}, False))), \
+                patch.object(discovery.ipp, "web_protocols", AsyncMock(return_value=())):
+            hint.name = "Label"
+            p = await discovery.inspect("192.0.2.1", "public", 0, hint)
+        self.assertEqual((p.color_supported, p.duplex), (False, True))
+
     async def test_optional_private_objects(self):
         for brand, suffix, name, value, expected in (
                 ("HP", "11.2.3.9.4.2.1.4.1.2.7.0", "Kleurafdrukken", 13, "13"),

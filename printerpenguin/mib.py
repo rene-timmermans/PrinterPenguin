@@ -1,7 +1,9 @@
 """Printer-MIB (RFC 3805) and Host Resources MIB (RFC 2790)."""
 import asyncio
+import re
+
 from . import vendors
-from .model import Printer, Supply, Tray, clean, color_name
+from .model import Printer, Supply, Tray, clean, color_name, device_id
 from .snmp import Client, oid
 
 MIB = oid("1.3.6.1.2.1")
@@ -16,8 +18,17 @@ ALERTS = PRT + (18, 1, 1)
 MARKER = PRT + (10, 2, 1)
 INPUT = PRT + (8, 2, 1)
 ENTITY = MIB + (47, 1, 1, 1, 1)
+MEDIA_PATH = PRT + (13, 4, 1)
+INTERPRETER = PRT + (15, 1, 1)
 DISPLAY = PRT + (16, 5, 1)
 PRINTER_TYPE = HR + (1, 5)
+# IEEE 1284 device ID. Defined by HP, also answered by print servers of other brands.
+DEVICE_ID = vendors.ENTERPRISE + oid("11.2.3.9.1.1.7.0")
+
+# PrtMediaPathMaxSpeedPrintUnitTC: length units per hour, converted to mm/s.
+SPEEDS = {3: 0.00254 / 3600, 4: 0.001 / 3600, 16: 304.8 / 3600, 17: 1000 / 3600}
+# One millimetre in the length units of a supply (0.0001 inch and micrometres).
+MILLIMETRE = {3: 40, 4: 1000}
 
 ERRORS = [
     (1, "Papier bijna op"), (2, "Papier op"), (1, "Toner of inkt bijna op"),
@@ -59,6 +70,10 @@ def read_supplies(rows, colors):
         color = clean(colors.get((key[0], row.get(3)), {}).get(4))
         level = row.get(9)
         cap = row.get(8)
+        # Label printers can report a fixed 40 micrometres of a 300 metre ribbon.
+        # Less than a millimetre is not a measurement, so do not show it as 0%.
+        if isinstance(level, int) and 0 < level < MILLIMETRE.get(row.get(7), 0):
+            level = -2
         yield Supply(label or kind, kind, color_name(color) or color_name(label),
                      level if isinstance(level, int) else None,
                      cap if isinstance(cap, int) else None, row.get(7),
@@ -75,7 +90,14 @@ async def details(client, p, idx):
         data.get(k, (None, None))[1] for k in keys]
     p.name = clean(name) or clean(host) or p.name
     p.location, p.serial = clean(loc), clean(serial)
+    if not p.serial.strip("0"):
+        p.serial = ""  # Placeholder of a printer without a programmed serial number
     p.model = clean(model)
+    # Some label printers append the firmware to the model: "X1 A2.11 EZ".
+    version = re.search(r"\bVersion:\s*(\S+)", clean(sys))
+    if version and f" {version[1]}" in p.model:
+        p.firmware = version[1]
+        p.model = p.model.partition(f" {version[1]}")[0]
     if clean(host):
         p.extra["Hostnaam"] = clean(host)
     p.state = {3: "Gereed", 4: "Afdrukken", 5: "Opwarmen"}.get(status, p.state)
@@ -95,15 +117,22 @@ async def details(client, p, idx):
         desc = clean(row.get(8))
         if desc or isinstance(row.get(7), int):
             p.alert(level, desc or f"Printermelding {row[7]}")
-    for row in (await client.columns(MARKER, (3, 4), 8)).values():
+    markers = (await client.columns(MARKER, (3, 4, 6), 8)).values()
+    process_colors = [row[6] for row in markers if isinstance(row.get(6), int)]
+    if any(n >= 3 for n in process_colors):
+        p.color_supported = True
+    elif process_colors == [1] and all(s.color in ("", "Zwart") for s in p.supplies):
+        p.color_supported = False
+    for row in markers:
         if isinstance(row.get(4), int) and row.get(3) in (7, 8):
             unit = "afdrukken" if row[3] == 7 else "vellen"
             p.counter = f"{row[4]:,} {unit}".replace(",", ".")
             break
-    for key, row in sorted((await client.columns(INPUT, (8, 9, 10, 12, 13), 16)).items()):
+    for key, row in sorted((await client.columns(INPUT, (8, 9, 10, 12, 13, 21), 16)).items()):
         if len(key) != 2 or not any(k in row for k in (10, 12, 13)):
             continue
-        p.trays.append(Tray(clean(row.get(13)), clean(row.get(12)),
+        media = clean(row.get(12)) or clean(row.get(21))
+        p.trays.append(Tray(clean(row.get(13)), "" if media.lower() == "unknown" else media,
                             row.get(10) if isinstance(row.get(10), int) else None,
                             row.get(9) if isinstance(row.get(9), int) else None, row.get(8) == 8))
     # ENTITY-MIB: identify the chassis rather than a network card or accessory.
@@ -113,7 +142,7 @@ async def details(client, p, idx):
             ids = [ENTITY + (n,) + key for n in (9, 11, 12, 13)]
             data = await client.query(ids, next_entry=False)
             firmware, serial, brand, model = [clean(data.get(k, (None, None))[1]) for k in ids]
-            p.firmware = firmware
+            p.firmware = firmware or p.firmware
             p.serial = p.serial or serial
             p.model = p.model or model
             p.brand = brand
@@ -132,6 +161,34 @@ async def details(client, p, idx):
     panel = [clean(row.get(2)) for _, row in sorted(lines.items())]
     if any(panel):
         p.extra["Bedieningspaneel"] = "\n".join(filter(None, panel))
+
+
+async def capabilities(client, p):
+    """Optional properties, mainly for printers that do not support IPP."""
+    data = await client.query([DEVICE_ID], next_entry=False)
+    device = device_id(data.get(DEVICE_ID, (None, None))[1])
+    p.brand = p.brand or device.get("MFG") or device.get("MANUFACTURER") or ""
+    p.model = p.model or device.get("MDL") or device.get("MODEL") or ""
+    paths = (await client.columns(MEDIA_PATH, (2, 4, 9), 8)).values()
+    kinds = {row.get(9) for row in paths}
+    if kinds & {3, 4}:
+        p.duplex = True
+    elif kinds == {5}:
+        p.duplex = False
+    speeds = [(row.get(2), row[4]) for row in paths if isinstance(row.get(4), int) and row[4] > 0]
+    pages = max((round(n / 60) for unit, n in speeds if unit in (7, 8)), default=0)
+    length = max((round(n * SPEEDS[unit]) for unit, n in speeds if unit in SPEEDS), default=0)
+    if pages:
+        p.extra["Pagina’s/min"] = str(pages)
+    if length:
+        p.extra["Afdruksnelheid"] = f"{length} mm/s"
+    languages = device.get("CMD") or device.get("COMMAND SET")
+    if not languages:
+        rows = await client.columns(INTERPRETER, (5,), 16)
+        names = [clean(row.get(5)) for _, row in sorted(rows.items())]
+        languages = ", ".join(dict.fromkeys(filter(None, names)))
+    if languages:
+        p.extra["Printertalen"] = languages
 
 
 async def probe(address, community, version, port=161):
@@ -169,6 +226,11 @@ async def probe(address, community, version, port=161):
                 await asyncio.wait_for(details(client, p, idx), 7)
             except TimeoutError:
                 p.alert(0, "Een deel van de SNMP-gegevens ontbreekt")
+                return p
+            try:
+                await asyncio.wait_for(capabilities(client, p), 3)
+            except TimeoutError:
+                pass  # Status and supplies are complete
             return p
         return None
     finally:

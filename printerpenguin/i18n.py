@@ -89,6 +89,7 @@ EN = {
     "Papierladen": "Paper trays",
     "Lade {}": "Tray {}",
     "Resoluties": "Resolutions", "Pagina’s/min": "Pages/min", "Kleurenpagina’s/min": "Colour pages/min",
+    "Afdruksnelheid": "Print speed",
     "Standaardpapier": "Default media", "Beschikbaar papier": "Loaded media",
     "Papierbronnen": "Paper sources", "Bestandsformaten": "Document formats",
     "Papierformaten": "Paper sizes", "Papiersoorten": "Paper types",
