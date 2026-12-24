@@ -1,4 +1,4 @@
-name: PrinterPenguin bouw en publicatie
+name: Build and publish
 
 on:
   push:
@@ -13,6 +13,7 @@ on:
       - LICENSE
       - docs/releases/**
       - .github/workflows/release.yml
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -20,7 +21,8 @@ permissions:
 
 concurrency:
   group: printerpenguin-release-${{ github.ref }}
-  cancel-in-progress: false
+  # A new push to a pull request replaces the running build; a build on main is always finished.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   QT_QPA_PLATFORM: offscreen
@@ -33,7 +35,7 @@ jobs:
       version: ${{ steps.archive.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Bronarchief maken
+      - name: Create the source archive
         id: archive
         run: |
           version=$(python3 -c 'from printerpenguin import __version__;print(__version__)')
@@ -62,7 +64,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: { name: source }
-      - name: Testen en pakket bouwen
+      - name: Test and build the package
         env:
           VERSION: ${{ needs.source.outputs.version }}
           FAMILY: ${{ matrix.family }}
@@ -97,7 +99,7 @@ jobs:
         with:
           name: ${{ matrix.family }}
           path: packages
-      - name: Installeren, starten en verwijderen in een schone container
+      - name: Install, start and remove in a clean container
         env:
           FAMILY: ${{ matrix.family }}
           IMAGE: ${{ matrix.image }}
@@ -120,20 +122,20 @@ jobs:
         with:
           python-version: '3.13'
           architecture: x64
-      - name: Windows-buildomgeving
+      - name: Windows build environment
         run: |
           python -m pip install --require-hashes --only-binary :all: -r packaging/windows/requirements.txt
-      - name: Tests op Windows
+      - name: Tests on Windows
         run: python -m unittest discover -s tests -v
-      - name: Zelfstandige app en draagbare ZIP maken
+      - name: Create the standalone app and portable ZIP
         run: python packaging/windows/build.py
-      - name: Installer maken
+      - name: Create the installer
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
           & $iscc /Qp "/DAppVersion=$env:VERSION" packaging\windows\printerpenguin.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Installeren, starten, verwijderen en draagbare ZIP testen
+      - name: Install, start, uninstall and test the portable ZIP
         run: .\packaging\windows\test.ps1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -143,10 +145,24 @@ jobs:
             dist/*-windows-x64.zip
           if-no-files-found: error
 
+  all-checks:
+    # The one check that main requires: green only when every job above succeeded.
+    if: always()
+    needs: [source, linux, installed, windows]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Every build and test must have succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do test "$result" = success; done
+
   publish:
     needs: [source, installed, windows]
     # Only a push to main publishes, and only a version that is not released yet.
-    # A manual run builds and tests everything without publishing.
+    # A pull request or a manual run builds and tests everything without publishing.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
