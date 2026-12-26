@@ -9,7 +9,10 @@ naast elkaar zien. Klik op een rij om de details van die printer te bekijken.
 
 ![PrintPenguin met de status en inktstanden van zeven fictieve netwerkprinters](docs/overzicht.png)
 
-[Verbruiksartikelen](docs/verbruiksartikelen.png) · [Meldingen](docs/meldingen.png) · [Instellingen](docs/instellingen.png) · [Over PrintPenguin](docs/over-printpenguin.png)
+[Printer installeren](docs/installeren.png) · [Zes kleuren inkt](docs/zes-kleuren.png) ·
+[Meldingen](docs/meldingen.png) · [Uitleg bij een storing](docs/uitleg.png) ·
+[Verbruiksartikelen](docs/verbruiksartikelen.png) · [Instellingen](docs/instellingen.png) ·
+[Over PrintPenguin](docs/over-printpenguin-donker.png)
 
 ## Wat het kan
 
@@ -93,3 +96,7 @@ Alle versies staan bij de [releases](https://github.com/rene-timmermans/PrintPen
 ## Licentie
 
 PrintPenguin is vrije software onder de [GNU General Public License v3.0 of later](LICENSE).
+
+---
+
+[Bekijk alle programma’s en downloads op OddWare](https://oddware.homelinux.com/)

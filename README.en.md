@@ -12,7 +12,9 @@ network side by side. Select a row to see the printer’s details.
 
 ![PrintPenguin showing the status and ink levels of seven fictional network printers](docs/overview.png)
 
-[Supplies](docs/supplies.png) · [Alerts](docs/alerts.png) · [Settings](docs/settings.png) · [About PrintPenguin](docs/about.png)
+[Install a printer](docs/install-printer.png) · [Six ink colours](docs/six-colours.png) ·
+[Alerts](docs/alerts.png) · [Alert details](docs/alert-details.png) ·
+[Supplies](docs/supplies.png) · [Settings](docs/settings.png) · [About PrintPenguin](docs/about.png)
 
 ## What it does
 
@@ -25,7 +27,7 @@ network side by side. Select a row to see the printer’s details.
 - See the remaining supply of each colour. Click **Toner / ink** to sort printers by their lowest known percentage.
 - Check other supplies, including drum life and free space in a waste container.
 - Double-click an alert to read what it means and what you can do.
-- Filter by warnings, errors or printers that stopped responding. See when each printer last responded.
+- Show only [printers with alerts](docs/with-alerts.png) or printers that stopped responding. See when each printer last responded.
 
 **Manage printers**
 - Click any column to select a printer. Press **F8** to show or hide the details panel.
@@ -95,3 +97,7 @@ All versions are listed under [releases](https://github.com/rene-timmermans/Prin
 ## License
 
 PrintPenguin is free software under the [GNU General Public License v3.0 or later](LICENSE).
+
+---
+
+[Explore all apps and downloads on OddWare](https://oddware.homelinux.com/)
