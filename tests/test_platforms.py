@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 
 from PySide6.QtNetwork import QHostAddress, QNetworkAddressEntry, QNetworkInterface
 
-from printerpenguin import discovery
+from printpenguin import discovery
 
 
 class AdapterTests(unittest.TestCase):

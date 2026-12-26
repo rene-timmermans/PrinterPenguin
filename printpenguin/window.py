@@ -20,7 +20,8 @@ from .manual import Manual
 from .model import Printer
 from .testpage import PrintPage
 from .installer import InstallPrinter
-from .widgets import Details, Settings, add_rows, icon, plain, tables
+from .details import AlertDialog, Details
+from .widgets import Settings, add_rows, icon, plain, tables
 
 
 class ScanThread(QThread):
@@ -76,10 +77,22 @@ def export_csv(path, printers, language="nl"):
             writer.writerow("'" + f if f.lstrip().startswith(("=", "+", "-", "@")) else f for f in fields)
 
 
+def load_preferences():
+    preferences = QSettings("Infodatek", "PrintPenguin")
+    preferences.setFallbacksEnabled(False)
+    if not preferences.allKeys():
+        # Take over the settings from before 0.7.0, when the app was called PrinterPenguin.
+        old = QSettings("Infodatek", "PrinterPenguin")
+        old.setFallbacksEnabled(False)
+        for key in old.allKeys():
+            preferences.setValue(key, old.value(key))
+    return preferences
+
+
 class Window(QMainWindow):
     def __init__(self, demo=None, preferences=None):
         super().__init__()
-        self.preferences = preferences if preferences is not None else QSettings("Infodatek", "PrinterPenguin")
+        self.preferences = preferences if preferences is not None else load_preferences()
         self.lang = Language(self.preferences.value("language", "nl"))
         self.manual = None
         self.status_message = ("", ())
@@ -108,6 +121,7 @@ class Window(QMainWindow):
         self.progress.hide()
         self.statusBar().addPermanentWidget(self.progress)
         self.count = plain()
+        self.count.setContentsMargins(0, 0, 8, 0)
         self.statusBar().addPermanentWidget(self.count)
         self.statusBar().setSizeGripEnabled(False)
         self.retranslate()
@@ -172,8 +186,10 @@ class Window(QMainWindow):
         self.search.textChanged.connect(self.render)
         self.filter.currentIndexChanged.connect(self.render)
         self.setCentralWidget(self.tabs)
-        self.details = Details()
+        self.views[2].itemDoubleClicked.connect(self.show_row_alert)
+        self.details = Details(self.preferences)
         self.details.visit.connect(self.open_page)
+        self.details.alertRequested.connect(self.show_alert)
         self.dock = QDockWidget("Printerdetails", self)
         self.dock.setObjectName("details")
         self.dock.setAllowedAreas(Qt.DockWidgetArea.BottomDockWidgetArea | Qt.DockWidgetArea.TopDockWidgetArea)
@@ -221,6 +237,8 @@ class Window(QMainWindow):
         view.addAction(action("edit-find", "Filteren", self.search.setFocus, "Ctrl+F"))
         view.addAction(panel)
         view.addSeparator()
+        view.addActions(list(self.details.toggles.values()))
+        view.addSeparator()
         for i, (symbol, text) in enumerate(self.tabspec):
             view.addAction(action(symbol, text, lambda _, n=i: self.tabs.setCurrentIndex(n), f"Ctrl+{i+1}"))
         net = menu("&Netwerk")
@@ -229,7 +247,7 @@ class Window(QMainWindow):
         config.addAction(self.configure)
         help_menu = menu("&Help")
         help_menu.addAction(action("help-contents", "Handleiding", self.help, "F1"))
-        help_menu.addAction(action("help-about", "Over PrinterPenguin", self.about))
+        help_menu.addAction(action("help-about", "Over PrintPenguin", self.about))
         toolbar = QToolBar("Hoofdwerkbalk", self)
         self.toolbar = toolbar
         toolbar.setObjectName("mainToolBar")
@@ -255,7 +273,7 @@ class Window(QMainWindow):
             self.manual.reload(t)
         if self.demo:
             self.printers = {p.ip: replace(p, name=t(p.name), location=t(p.location)) for p in self.samples}
-        self.setWindowTitle("PrinterPenguin" + (" — " + t("Voorbeeldgegevens") if self.demo else ""))
+        self.setWindowTitle("PrintPenguin" + (" — " + t("Voorbeeldgegevens") if self.demo else ""))
         self.network.setToolTip(t("Actieve netwerkverbinding"))
         self.network.setAccessibleName(t("Netwerk"))
         if self.network.count() and self.network.currentData() is None:
@@ -468,6 +486,7 @@ class Window(QMainWindow):
                 view.setCurrentItem(row)
             view.verticalScrollBar().setValue(scroll[i][0])
             view.horizontalScrollBar().setValue(scroll[i][1])
+            view.fit()
             view.blockSignals(False)
             view.setUpdatesEnabled(True)
             self.stacks[i].setCurrentIndex(0 if n else 1)
@@ -530,11 +549,26 @@ class Window(QMainWindow):
             menu.addSeparator()
         menu.addAction(icon("edit-copy"), self.lang("IP-adres kopiëren"),
                        lambda: QApplication.clipboard().setText(p.ip))
-        menu.addAction(icon("document-properties"), self.lang("Details tonen"), self.dock.show)
+        if hasattr(row, "alert"):
+            details = menu.addAction(icon("data-information"), self.lang("Details tonen"), lambda: self.show_row_alert(row))
+            menu.setDefaultAction(details)
+        elif any(p.properties(self.lang).values()):
+            menu.addAction(icon("document-properties"), self.lang("Eigenschappen…"),
+                           lambda: self.details.show_properties(p, self.lang))
+        menu.addAction(self.dock.toggleViewAction())
         menu.addAction(self.print_action)
         menu.addAction(self.install)
         menu.exec(view.viewport().mapToGlobal(point))
         menu.deleteLater()
+
+    def show_row_alert(self, row, _=0):
+        self.show_alert(self.printers[row.ip], *row.alert)
+
+    def show_alert(self, p, severity, message):
+        open_page = (lambda: self.open_page(p.ip)) if p.url and not self.demo else None
+        dialog = AlertDialog(self, p, severity, message, self.lang, open_page)
+        dialog.exec()
+        dialog.deleteLater()
 
     def test_page(self):
         if self.current:

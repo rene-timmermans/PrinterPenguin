@@ -2,12 +2,12 @@ from html import escape
 from ipaddress import IPv4Address
 
 from PySide6.QtCore import Qt, QRectF, QSize, Signal
-from PySide6.QtGui import QIcon, QPainter, QColor, QPalette, QFont
+from PySide6.QtGui import QIcon, QPainter, QColor, QPalette
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGridLayout,
-    QHBoxLayout, QLabel, QLineEdit, QProgressBar, QPushButton, QScrollArea, QSizePolicy,
+    QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
+    QHBoxLayout, QLabel, QLineEdit, QProgressBar, QSizePolicy,
     QSpinBox, QStyledItemDelegate, QStyle, QStyleOptionViewItem, QTreeWidget, QTreeWidgetItem,
-    QVBoxLayout, QWidget,
+    QVBoxLayout,
 )
 
 from .model import COLORS
@@ -96,14 +96,35 @@ class Meter(QProgressBar):
         painter.end()
 
 
-class InkDelegate(QStyledItemDelegate):
+class RowDelegate(QStyledItemDelegate):
+    """Comfortable row height that leaves the width of the text available for fitting the columns."""
+    def __init__(self, parent, height):
+        super().__init__(parent)
+        self.height = height
+
+    def sizeHint(self, option, index):
+        size = super().sizeHint(option, index)
+        size.setHeight(max(self.height, size.height()))
+        return size
+
+
+class InkDelegate(RowDelegate):
     """Keep the text for accessibility, wrap photo inks onto a second line."""
     def sizeHint(self, option, index):
         size = super().sizeHint(option, index)
         readings = index.data(Qt.ItemDataRole.UserRole)
-        if readings and len(readings) > 4:
-            size.setHeight(2 * option.fontMetrics.height() + 10)
+        if readings:
+            lines, columns, step = self.grid(readings, option.fontMetrics)
+            size.setWidth(columns * step + 12)
+            if lines > 1:
+                size.setHeight(2 * option.fontMetrics.height() + 10)
         return size
+
+    @staticmethod
+    def grid(readings, metrics):
+        lines = 2 if len(readings) > 4 else 1
+        return (lines, (len(readings) + lines - 1) // lines,
+                metrics.horizontalAdvance("100%") + (37 if lines > 1 else 23))
 
     def paint(self, painter, option, index):
         readings = index.data(Qt.ItemDataRole.UserRole)
@@ -119,11 +140,9 @@ class InkDelegate(QStyledItemDelegate):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         selected = opt.state & QStyle.StateFlag.State_Selected
         text = opt.palette.highlightedText() if selected else opt.palette.text()
-        lines = 2 if len(readings) > 4 else 1
-        columns = (len(readings) + lines - 1) // lines
+        lines, columns, step = self.grid(readings, opt.fontMetrics)
         height = opt.rect.height() // lines
-        step = min(opt.fontMetrics.horizontalAdvance("100%") + (37 if lines > 1 else 23),
-                   opt.rect.width() // columns)
+        step = min(step, opt.rect.width() // columns)
         for i, (color, value) in enumerate(readings):
             line, column = divmod(i, columns)
             x = opt.rect.left() + 6 + step * column
@@ -155,11 +174,22 @@ class Row(QTreeWidgetItem):
 
 
 class Table(QTreeWidget):
+    """Fits its columns to the window.
+
+    Each column has a title and a comfortable width. `flexible` gives the smallest width of columns
+    with free text; the last of them takes the remaining space. `optional` lists the columns that
+    disappear first when space runs out. The details panel shows the same values.
+    """
     openRequested = Signal(str)
 
-    def __init__(self, columns):
+    def __init__(self, columns, flexible, optional):
         super().__init__()
         self.headers = [name for name, _ in columns]
+        self.comfortable = [width for _, width in columns]
+        self.flexible, self.optional = flexible, optional
+        self.setItemDelegate(RowDelegate(self, 28))
+        self.chosen = {}  # Widths set by the user.
+        self.fitting = False
         self.setHeaderLabels(self.headers)
         self.setRootIsDecorated(False)
         self.setAlternatingRowColors(True)
@@ -168,13 +198,60 @@ class Table(QTreeWidget):
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.header().setSectionsMovable(True)
-        for i, (_, size) in enumerate(columns):
-            self.setColumnWidth(i, size)
+        self.header().setStretchLastSection(False)
+        self.header().sectionResized.connect(self._resized)
         self.setSortingEnabled(True)
         self.sortByColumn(0, Qt.SortOrder.AscendingOrder)
         self.auto_select = True
         self.itemSelectionChanged.connect(self._selection_changed)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+
+    def _resized(self, column, _, width):
+        if not self.fitting and width:
+            self.chosen[column] = width
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit()
+
+    def fit(self):
+        if self.fitting:
+            return
+        self.fitting = True
+        try:
+            self._fit(self.viewport().width())
+        finally:
+            self.fitting = False
+
+    def _fit(self, room):
+        count = self.columnCount()
+        for i in range(count):
+            self.setColumnHidden(i, False)
+        full = [self.chosen.get(i, max(self.sizeHintForColumn(i), self.header().sectionSizeHint(i)))
+                for i in range(count)]
+        flexible = {i: low for i, low in self.flexible.items() if i not in self.chosen}
+        widths = {i: min(full[i], self.comfortable[i]) if i in flexible else full[i] for i in range(count)}
+        for i in self.optional:
+            if sum(widths.values()) <= room:
+                break
+            # Keep the column that shows the sort order.
+            if i != self.sortColumn():
+                del widths[i]
+                self.setColumnHidden(i, True)
+        for i in reversed(flexible):
+            if i in widths:
+                shortage = max(0, sum(widths.values()) - room)
+                widths[i] = max(min(widths[i], flexible[i]), widths[i] - shortage)
+        # Spare room goes to clipped text first, then to comfortable widths, then to the last flexible column.
+        for target in (full, self.comfortable):
+            for i in widths:
+                if i not in self.chosen:
+                    widths[i] += max(0, min(target[i] - widths[i], room - sum(widths.values())))
+        last = next((i for i in reversed(flexible) if i in widths), None)
+        if last is not None:
+            widths[last] += max(0, room - sum(widths.values()))
+        for i, width in widths.items():
+            self.header().resizeSection(i, width)
 
     def _selection_changed(self):
         # Signals are blocked while rebuilding the rows. Remember a user's
@@ -206,14 +283,16 @@ class Table(QTreeWidget):
 
 def tables():
     overview = Table([("Printer", 192), ("Status", 147), ("Merk", 89), ("Model", 149),
-                      ("IP-adres", 125), ("Toner / inkt", 242), ("Web", 76), ("Meldingen", 168)])
-    overview.setItemDelegateForColumn(5, InkDelegate(overview))
+                      ("IP-adres", 125), ("Toner / inkt", 242), ("Web", 76), ("Meldingen", 168)],
+                     {0: 110, 3: 90, 7: 110}, (6, 2, 3, 4))
+    overview.setItemDelegateForColumn(5, InkDelegate(overview, 30))
     return [
         overview,
         Table([("Printer", 218), ("IP-adres", 132), ("Type", 115), ("Kleur", 105),
-               ("Niveau", 196), ("Resterend", 122), ("Omschrijving", 245)]),
+               ("Niveau", 196), ("Resterend", 122), ("Omschrijving", 245)],
+              {0: 110, 4: 80, 6: 110}, (1, 2)),
         Table([("Printer", 225), ("IP-adres", 140), ("Ernst", 165), ("Melding", 430),
-               ("Laatst gezien", 132)]),
+               ("Laatst gezien", 132)], {0: 110, 3: 160}, (1,)),
     ]
 
 
@@ -228,198 +307,28 @@ def add_rows(views, p, t):
             s.color in COLORS and s.percent is not None for s in p.inks):
         row.setData(5, Qt.ItemDataRole.UserRole, [(s.color, s.reading) for s in p.inks])
     row.setIcon(1, status_icon(p))
-    row.setSizeHint(0, QSize(0, 30))
     views[0].add(p, row)
     for s in p.supplies:
         level = s.percent if s.percent is not None else -1
         entry = Row(p, [p.name, p.ip, t(s.kind), t(s.color), "", s.format_reading(t), t.label(s)],
                     {1: addr, 4: level, 5: level})
-        entry.setSizeHint(0, QSize(0, 28))
         views[1].add(p, entry)
         if level >= 0:
             entry.setText(4, "")
             views[1].setItemWidget(entry, 4, Meter(s, t))
-    for severity, msg in ([(1, t.summary(p))] if p.missing else p.alerts):
+    for severity, msg in ([(1, "Geen reactie bij de laatste scan")] if p.missing else p.alerts):
         entry = Row(p, [p.name, p.ip, t(LEVEL_NAMES[severity]), t.alert(msg), time],
                     {1: addr, 2: severity, 4: p.seen})
+        entry.alert = (severity, msg)
         entry.setIcon(2, icon(LEVEL_ICONS[severity]))
-        entry.setSizeHint(0, QSize(0, 28))
         views[2].add(p, entry)
-
-
-class Details(QScrollArea):
-    visit = Signal(str, str)
-
-    def __init__(self):
-        super().__init__()
-        self.setWidgetResizable(True)
-        self.setMinimumHeight(134)
-        self.last = object()
-
-    def sizeHint(self):
-        return QSize(800, 212)
-
-    def show_properties(self, p, t):
-        dialog = QDialog(self)
-        dialog.setWindowTitle(t("Eigenschappen van {}", p.name))
-        layout = QVBoxLayout(dialog)
-        header = QHBoxLayout()
-        logo = QLabel()
-        logo.setPixmap(icon("printer").pixmap(32, 32))
-        header.addWidget(logo)
-        title = plain(f"{p.name}  ·  {p.ip}")
-        title.setWordWrap(True)
-        font = title.font()
-        font.setBold(True)
-        title.setFont(font)
-        header.addWidget(title, 1)
-        layout.addLayout(header)
-        view = QScrollArea()
-        view.setWidgetResizable(True)
-        panel = QWidget()
-        form = QFormLayout(panel)
-        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-        form.setHorizontalSpacing(15)
-        form.setVerticalSpacing(9)
-        form.setFormAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
-        for key, value in p.properties(t).items():
-            if value:
-                label = plain(value)
-                label.setWordWrap(len(value) > 40)
-                label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-                form.addRow(key, label)
-        view.setWidget(panel)
-        layout.addWidget(view)
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
-        buttons.button(QDialogButtonBox.StandardButton.Close).setText(t("Sluiten"))
-        buttons.rejected.connect(dialog.close)
-        layout.addWidget(buttons)
-        dialog.resize(700, min(600, 145 + form.rowCount() * 33))
-        dialog.exec()
-        dialog.deleteLater()
-
-    def display(self, p, t):
-        if self.last is p and self.language == t.code:
-            return
-        self.last = p
-        self.language = t.code
-        panel = QWidget()
-        layout = QHBoxLayout(panel)
-        layout.setContentsMargins(16, 8, 16, 10)
-        layout.setSpacing(22)
-        if not p:
-            msg = plain(t("Selecteer een printer om de details te bekijken."))
-            msg.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            layout.addWidget(msg)
-            self.setWidget(panel)
-            return
-        identity = QGridLayout()
-        identity.setVerticalSpacing(5)
-        identity.setHorizontalSpacing(12)
-        identity.setAlignment(Qt.AlignmentFlag.AlignVCenter)
-        logo = QLabel()
-        logo.setPixmap(icon("printer").pixmap(56, 56))
-        identity.addWidget(logo, 0, 0, 3, 1)
-        title = plain(p.name)
-        font = QFont(title.font())
-        font.setBold(True)
-        font.setPointSizeF(max(11., font.pointSizeF() + 2))
-        title.setFont(font)
-        identity.addWidget(title, 0, 1)
-        identity.addWidget(plain(" ".join(filter(None, (p.brand, p.model))) or p.ip), 1, 1)
-        status = QHBoxLayout()
-        status.setSpacing(6)
-        symbol = QLabel()
-        symbol.setPixmap(status_icon(p).pixmap(16, 16))
-        status.addWidget(symbol)
-        state = t(p.status)
-        if p.severity and not p.missing and p.state not in ("Onbekend", p.status):
-            state += "  ·  " + t(p.state)
-        status.addWidget(plain(state))
-        status.addStretch()
-        identity.addLayout(status, 2, 1)
-        if p.url:
-            actions = QGridLayout()
-            actions.setHorizontalSpacing(6)
-            actions.setVerticalSpacing(3)
-            caption = plain(t("Printerpagina openen"))
-            caption.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-            actions.addWidget(caption, 0, 0, 1, len(p.web))
-            for col, protocol in enumerate(p.web):
-                btn = QPushButton(icon("external-link"), protocol.upper())
-                btn.clicked.connect(lambda _, s=protocol: self.visit.emit(p.ip, s))
-                actions.addWidget(btn, 1, col)
-                actions.setColumnStretch(col, 1)
-            identity.addLayout(actions, 3, 1)
-        else:
-            message = t("Geen verbinding" if p.missing else "Geen webpagina gevonden")
-            identity.addWidget(plain(message), 3, 1)
-        identity.setColumnStretch(1, 1)
-        layout.addLayout(identity, 3)
-        info = QGridLayout()
-        info.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
-        info.setHorizontalSpacing(14)
-        info.setVerticalSpacing(4)
-        facts = p.highlights(t)
-        rows = (len(facts) + 1) // 2 if len(facts) > 6 else len(facts)
-        for i, (key, value) in enumerate(facts):
-            group, row = divmod(i, rows)
-            label = plain(t(key))
-            info.addWidget(label, row, 2 * group, Qt.AlignmentFlag.AlignRight)
-            info.addWidget(plain(value), row, 2 * group + 1)
-        if any(p.properties(t).values()):
-            properties = QPushButton(icon("document-properties"), t("Eigenschappen…"))
-            properties.clicked.connect(lambda: self.show_properties(p, t))
-            info.addWidget(properties, rows, 1, Qt.AlignmentFlag.AlignLeft)
-        layout.addLayout(info, 3)
-        levels = QGridLayout()
-        levels.setHorizontalSpacing(10)
-        levels.setVerticalSpacing(6)
-        levels.setAlignment(Qt.AlignmentFlag.AlignVCenter)
-        inks = p.inks
-        supplies = inks or p.supplies
-        waste = [s for s in p.supplies if s.waste] if inks else []
-        # Two groups of inks leave room for the maintenance cartridge below.
-        split = len(inks) > 4
-        rows = (len(inks) + 1) // 2 if split else len(supplies)
-        columns = 6 if split else 3
-        levels.setColumnStretch(1, 1)
-        if split:
-            levels.setColumnStretch(4, 1)
-        heading = plain(t("Toner en inkt" if inks and not waste else "Verbruiksartikelen")
-                        + ("  ·  " + t("Laatste meting") if p.missing else ""))
-        header_font = QFont(heading.font())
-        header_font.setBold(True)
-        heading.setFont(header_font)
-        levels.addWidget(heading, 0, 0, 1, columns)
-        if not supplies:
-            levels.addWidget(plain(t("Geen niveaus gemeld")), 1, 0, 1, 3)
-        for i, s in enumerate(supplies):
-            group, row = divmod(i, rows)
-            col = 3 * group
-            levels.addWidget(plain((t(s.color) if s in inks else "") or t.label(s)), row + 1, col)
-            if s.percent is not None:
-                levels.addWidget(Meter(s, t), row + 1, col + 1)
-            levels.addWidget(plain(s.format_reading(t)), row + 1, col + 2, Qt.AlignmentFlag.AlignRight)
-        for row, s in enumerate(waste, rows + 1):
-            span = 3 if split else 1
-            levels.addWidget(plain(t.label(s)), row, 0, 1, span)
-            if s.percent is not None:
-                levels.addWidget(Meter(s, t), row, span, 1, columns - span - 1)
-            levels.addWidget(plain(s.format_reading(t)), row, columns - 1, Qt.AlignmentFlag.AlignRight)
-        if p.alerts and not p.missing:
-            message = plain(t.alert(p.alerts[0][1]))
-            message.setWordWrap(True)
-            levels.addWidget(message, rows + len(waste) + 1, 0, 1, columns)
-        layout.addLayout(levels, 4)
-        self.setWidget(panel)
 
 
 class Settings(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
         t = parent.lang
-        self.setWindowTitle(t("PrinterPenguin instellen"))
+        self.setWindowTitle(t("PrintPenguin instellen"))
         self.setMinimumWidth(440)
         layout = QVBoxLayout(self)
         form = QFormLayout()

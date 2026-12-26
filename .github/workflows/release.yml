@@ -4,12 +4,12 @@ on:
   push:
     branches: [main]
     paths:
-      - printerpenguin/**
+      - printpenguin/**
       - packaging/**
       - tests/**
       - icons/**
       - install.py
-      - printerpenguin.sh
+      - printpenguin.sh
       - LICENSE
       - docs/releases/**
       - .github/workflows/release.yml
@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: printerpenguin-release-${{ github.ref }}
+  group: printpenguin-release-${{ github.ref }}
   # A new push to a pull request replaces the running build; a build on main is always finished.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -38,16 +38,16 @@ jobs:
       - name: Create the source archive
         id: archive
         run: |
-          version=$(python3 -c 'from printerpenguin import __version__;print(__version__)')
+          version=$(python3 -c 'from printpenguin import __version__;print(__version__)')
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test -s "docs/releases/$version.md"
           grep -qF "## [$version](" CHANGELOG.md
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          git archive --format=tar.gz --prefix="printerpenguin-$version/" --output="printerpenguin-$version.tar.gz" HEAD
+          git archive --format=tar.gz --prefix="printpenguin-$version/" --output="printpenguin-$version.tar.gz" HEAD
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: source
-          path: printerpenguin-*.tar.gz
+          path: printpenguin-*.tar.gz
           if-no-files-found: error
 
   linux:
@@ -70,10 +70,10 @@ jobs:
           FAMILY: ${{ matrix.family }}
           IMAGE: ${{ matrix.image }}
         run: |
-          tar xzf "printerpenguin-$VERSION.tar.gz"
+          tar xzf "printpenguin-$VERSION.tar.gz"
           docker run --rm -e QT_QPA_PLATFORM -e PYTHONDONTWRITEBYTECODE \
             -v "$PWD:/workspace" -w /workspace "$IMAGE" \
-            sh "printerpenguin-$VERSION/packaging/build-linux.sh" "$FAMILY" "$VERSION"
+            sh "printpenguin-$VERSION/packaging/build-linux.sh" "$FAMILY" "$VERSION"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ${{ matrix.family }}
@@ -133,7 +133,7 @@ jobs:
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
-          & $iscc /Qp "/DAppVersion=$env:VERSION" packaging\windows\printerpenguin.iss
+          & $iscc /Qp "/DAppVersion=$env:VERSION" packaging\windows\printpenguin.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Install, start, uninstall and test the portable ZIP
         run: .\packaging\windows\test.ps1
@@ -198,8 +198,8 @@ jobs:
         name: Check that every package is there
         run: |
           cd downloads
-          base=printerpenguin-$VERSION
-          for file in "$base.tar.gz" "$base-1-any.pkg.tar.zst" "printerpenguin_${VERSION}-1_all.deb" \
+          base=printpenguin-$VERSION
+          for file in "$base.tar.gz" "$base-1-any.pkg.tar.zst" "printpenguin_${VERSION}-1_all.deb" \
                       "$base-1.noarch.rpm" "$base-windows-x64-setup.exe" "$base-windows-x64.zip"; do
             test -s "$file"
           done
@@ -213,5 +213,5 @@ jobs:
         run: |
           (cd downloads && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .)
           tag="v$VERSION"
-          gh release create "$tag" downloads/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "PrinterPenguin $VERSION" --notes-file "docs/releases/$VERSION.md" --draft
+          gh release create "$tag" downloads/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "PrintPenguin $VERSION" --notes-file "docs/releases/$VERSION.md" --draft
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false --latest

@@ -65,7 +65,7 @@ class Manual(QDialog):
     def reload(self, t):
         index = self.index
         self.t = t
-        self.setWindowTitle(t("Handleiding") + " — PrinterPenguin")
+        self.setWindowTitle(t("Handleiding") + " — PrintPenguin")
         self.search.setPlaceholderText(t("Zoeken in de handleiding…"))
         self.search.setAccessibleName(self.search.placeholderText())
         self.contents.setText(t("Inhoud"))

@@ -14,18 +14,18 @@ def application_icon():
     directory = Path(__file__).resolve().parents[1] / "icons"
     icon = QIcon()
     for size in (16, 22, 24, 32, 48, 64, 128, 256, 512):
-        icon.addFile(str(directory / f"{size}-apps-com.infodatek.printerpenguin.png"))
+        icon.addFile(str(directory / f"{size}-apps-com.infodatek.printpenguin.png"))
     return icon
 
 
 def application():
     app = QApplication([sys.argv[0]])
-    app.setApplicationName("PrinterPenguin")
+    app.setApplicationName("PrintPenguin")
     app.setApplicationVersion(__version__)
     # A launcher in the project directory isn't registered with the desktop portal.
     if QStandardPaths.locate(QStandardPaths.StandardLocation.ApplicationsLocation,
-                             "PrinterPenguin.desktop"):
-        app.setDesktopFileName("PrinterPenguin")
+                             "PrintPenguin.desktop"):
+        app.setDesktopFileName("PrintPenguin")
     if sys.platform != "win32" and not QIcon.themeName():
         QIcon.setThemeSearchPaths(QIcon.themeSearchPaths() + ["/usr/share/icons"])
         QIcon.setThemeName("breeze")

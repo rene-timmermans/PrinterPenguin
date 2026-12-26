@@ -8,9 +8,9 @@ import types
 import unittest
 from unittest.mock import patch, AsyncMock
 
-from printerpenguin import bonjour, discovery, ipp, mib, snmp, multifunction, wsd
-from printerpenguin.i18n import Language
-from printerpenguin.model import Printer, Supply
+from printpenguin import bonjour, discovery, ipp, mib, snmp, multifunction, wsd
+from printpenguin.i18n import Language
+from printpenguin.model import Printer, Supply
 
 
 def packet(keys, version, community, ident, next_entry, data):

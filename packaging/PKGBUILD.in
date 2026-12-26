@@ -1,18 +1,22 @@
-pkgname=printerpenguin
+pkgname=printpenguin
 pkgver=@VERSION@
 pkgrel=1
 pkgdesc='Network printer status, ink and toner levels and alerts'
 arch=('any')
-url='https://github.com/rene-timmermans/PrinterPenguin'
+url='https://github.com/rene-timmermans/PrintPenguin'
 license=('GPL-3.0-or-later')
 depends=('python>=3.11' 'pyside6>=6.6' 'iproute2' 'xdg-utils')
 optdepends=('breeze-icons: KDE toolbar icons'
             'cups: install printers'
             'polkit: install printers')
-source=("printerpenguin-${pkgver}.tar.gz")
+# The package was called printerpenguin before 0.7.0.
+provides=("printerpenguin=${pkgver}")
+conflicts=('printerpenguin')
+replaces=('printerpenguin')
+source=("printpenguin-${pkgver}.tar.gz")
 sha256sums=('@SHA256@')
 
 package() {
-    cd "${srcdir}/printerpenguin-${pkgver}"
+    cd "${srcdir}/printpenguin-${pkgver}"
     sh packaging/stage.sh "${pkgdir}"
 }

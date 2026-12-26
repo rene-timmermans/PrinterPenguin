@@ -14,14 +14,14 @@ from PySide6.QtGui import QAction, QColor, QPalette
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialogButtonBox, QLabel, QPushButton
 
-from printerpenguin import discovery, testpage, __version__
-from printerpenguin.__main__ import application
-from printerpenguin.about import AboutDialog, WEBSITE
-from printerpenguin.demo import examples
-from printerpenguin.model import Supply
-from printerpenguin.testpage import PrintPage, direct_document
-from printerpenguin.window import Window, export_csv
-from printerpenguin.widgets import Meter, Settings
+from printpenguin import discovery, testpage, __version__
+from printpenguin.__main__ import application
+from printpenguin.about import AboutDialog, WEBSITE
+from printpenguin.demo import examples
+from printpenguin.model import Supply
+from printpenguin.testpage import PrintPage, direct_document
+from printpenguin.window import Window, export_csv
+from printpenguin.widgets import Meter, Settings
 
 
 async def fake_scan(network, scope, community, version, found, progress, previous, language):
@@ -76,7 +76,7 @@ class WindowTests(unittest.TestCase):
             self.assertTrue(image.hasAlphaChannel())
 
     def test_about_from_help_menu(self):
-        action = next(a for a in self.w.findChildren(QAction) if a.text() == "Over PrinterPenguin")
+        action = next(a for a in self.w.findChildren(QAction) if a.text() == "Over PrintPenguin")
         opened = []
 
         def close_dialog():
@@ -96,20 +96,20 @@ class WindowTests(unittest.TestCase):
         dialog, = opened
         self.assertIsInstance(dialog, AboutDialog)
         self.assertEqual(dialog.result(), AboutDialog.DialogCode.Accepted)
-        self.assertEqual(dialog.windowTitle(), "Over PrinterPenguin")
+        self.assertEqual(dialog.windowTitle(), "Over PrintPenguin")
         self.assertEqual(dialog.mascot.pixmap().deviceIndependentSize().width(), 96)
         self.assertLess(dialog.mascot.x(), dialog.description.x())
         self.assertTrue(dialog.description.openExternalLinks())
-        self.assertEqual(WEBSITE, "https://github.com/rene-timmermans/PrinterPenguin")
+        self.assertEqual(WEBSITE, "https://github.com/rene-timmermans/PrintPenguin")
         html = dialog.description.text()
-        blocks = [f"PrinterPenguin {__version__}", "Gemaakt door", "René Timmermans",
+        blocks = [f"PrintPenguin {__version__}", "Gemaakt door", "René Timmermans",
                   "met Codex (OpenAI)", "Licentie", "versie 3 of later", "Website",
                   f"href='{WEBSITE}'", "Gebouwd met Python", "Qt ", "PySide6"]
         positions = [html.index(block) for block in blocks]
         self.assertEqual(positions, sorted(positions))
 
     def test_click_selects_only_on_all_tabs(self):
-        with patch("printerpenguin.window.QDesktopServices.openUrl", return_value=True) as launch:
+        with patch("printpenguin.window.QDesktopServices.openUrl", return_value=True) as launch:
             self.click(1, 0)
             self.assertEqual(self.w.current.name, "Balie")
             self.assertEqual(self.w.details.last.name, "Balie")
@@ -125,7 +125,7 @@ class WindowTests(unittest.TestCase):
     def test_deselect_single_row_on_each_tab(self):
         w = self.w
         w.search.setText("Expeditie")
-        with patch("printerpenguin.window.QDesktopServices.openUrl") as launch:
+        with patch("printpenguin.window.QDesktopServices.openUrl") as launch:
             for tab, table in enumerate(w.views):
                 w.tabs.setCurrentIndex(tab)
                 self.app.processEvents()
@@ -166,7 +166,7 @@ class WindowTests(unittest.TestCase):
             for row, count in ((0, 2), (1, 1)):
                 self.click(row, 0)
                 self.app.processEvents()
-                panel = w.details.widget()
+                panel = w.details.panel
                 caption, = [l for l in panel.findChildren(QLabel) if l.text() == text]
                 buttons = [b for b in panel.findChildren(QPushButton) if b.text() in ("HTTP", "HTTPS")]
                 self.assertEqual(len(buttons), count)
@@ -178,10 +178,10 @@ class WindowTests(unittest.TestCase):
                 self.assertTrue(caption.alignment() & Qt.AlignmentFlag.AlignLeft)
 
     def test_explicit_browser_actions(self):
-        with patch("printerpenguin.window.QDesktopServices.openUrl", return_value=True) as launch:
+        with patch("printpenguin.window.QDesktopServices.openUrl", return_value=True) as launch:
             self.w.visit.trigger()
             self.assertEqual(launch.call_args.args[0].toString(), "https://192.0.2.10/")
-            buttons = {b.text(): b for b in self.w.details.widget().findChildren(QPushButton)}
+            buttons = {b.text(): b for b in self.w.details.panel.findChildren(QPushButton)}
             buttons["HTTP"].click()
             self.assertEqual(launch.call_args.args[0].toString(), "http://192.0.2.10/")
             buttons["HTTPS"].click()
@@ -198,7 +198,7 @@ class WindowTests(unittest.TestCase):
         p.a4 = True
         dialog = PrintPage(w)
         path = self.temp / "test.pdf"
-        with patch("printerpenguin.testpage.QFileDialog.getSaveFileName", return_value=(str(path), "")):
+        with patch("printpenguin.testpage.QFileDialog.getSaveFileName", return_value=(str(path), "")):
             dialog.save()
         self.assertTrue(path.read_bytes().startswith(b"%PDF-"))
         from PySide6.QtGui import QImage
@@ -207,8 +207,8 @@ class WindowTests(unittest.TestCase):
         # Logo in the upper left and a black patch in the colour strip.
         self.assertLess(image.pixelColor(220, 220).green(), 210)
         self.assertLess(image.pixelColor(1110, 2120).red(), 20)
-        with patch("printerpenguin.testpage.QMessageBox.question", return_value=0), \
-                patch("printerpenguin.testpage.SendJob") as send:
+        with patch("printpenguin.testpage.QMessageBox.question", return_value=0), \
+                patch("printpenguin.testpage.SendJob") as send:
             dialog.direct()
             send.assert_not_called()
         # The sheet names the driver and protocol of the queue chosen in the system dialog.
@@ -245,7 +245,7 @@ class WindowTests(unittest.TestCase):
             labels.extend(l.text() for l in dialog.findChildren(QLabel))
             dialog.accept()
 
-        button = next(b for b in self.w.details.widget().findChildren(QPushButton)
+        button = next(b for b in self.w.details.panel.findChildren(QPushButton)
                       if b.text() == "Eigenschappen…")
         QTimer.singleShot(0, capture)
         button.click()
@@ -340,8 +340,8 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(w.dock.toggleViewAction().text(), "Printer details")
         self.assertIn("&Settings", [a.text() for a in w.menuBar().actions()])
         self.assertIn("Last scan at", w.statusBar().currentMessage())
-        self.assertIn("Black", [l.text() for l in w.details.widget().findChildren(QLabel)])
-        self.assertEqual(AboutDialog(w).windowTitle(), "About PrinterPenguin")
+        self.assertIn("Black", [l.text() for l in w.details.panel.findChildren(QLabel)])
+        self.assertEqual(AboutDialog(w).windowTitle(), "About PrintPenguin")
         w.help()
         self.assertIn("Open printer page", w.manual.browser.toPlainText())
         w.manual.close()
@@ -382,7 +382,7 @@ class WindowTests(unittest.TestCase):
         dialog.validate()
         self.assertIn("Choose up to 4096 addresses", dialog.error.text())
         path = self.temp / "output.csv"
-        with patch("printerpenguin.window.QFileDialog.getSaveFileName", return_value=(str(path), "")):
+        with patch("printpenguin.window.QFileDialog.getSaveFileName", return_value=(str(path), "")):
             self.w.save()
         with path.open(encoding="utf-8-sig") as file:
             rows = list(csv.reader(file, delimiter=";"))
@@ -436,8 +436,8 @@ class WindowTests(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "Linux browser fallback")
     def test_browser_fallback(self):
-        with patch("printerpenguin.window.QDesktopServices.openUrl", return_value=False), \
-                patch("printerpenguin.window.QProcess.startDetached", return_value=(True, 123)) as launch:
+        with patch("printpenguin.window.QDesktopServices.openUrl", return_value=False), \
+                patch("printpenguin.window.QProcess.startDetached", return_value=(True, 123)) as launch:
             self.w.open_current()
             launch.assert_called_once_with("xdg-open", ["https://192.0.2.10/"])
 
@@ -515,7 +515,7 @@ class WindowTests(unittest.TestCase):
         self.assertIn("Rood 80%", row.text(5))
         self.assertNotIn("90% vrij", row.text(5))
         self.assertGreaterEqual(table.visualItemRect(row).height(), 2 * table.fontMetrics().height())
-        details = self.w.details.widget()
+        details = self.w.details.panel
         self.assertEqual(len(details.findChildren(Meter)), 7)
         labels = {label.text() for label in details.findChildren(QLabel)}
         self.assertTrue({"Grijs", "Rood", "Onderhoudscartridge (MC)", "90% vrij"} <= labels)

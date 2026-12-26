@@ -1,9 +1,9 @@
-Name:           printerpenguin
+Name:           printpenguin
 Version:        %{pp_version}
 Release:        1%{?dist}
 Summary:        Network printer status, ink and toner levels and alerts
 License:        GPL-3.0-or-later
-URL:            https://github.com/rene-timmermans/PrinterPenguin
+URL:            https://github.com/rene-timmermans/PrintPenguin
 Source0:        %{name}-%{version}.tar.gz
 BuildArch:      noarch
 Requires:       python3 >= 3.11
@@ -14,6 +14,9 @@ Requires:       xdg-utils
 Recommends:     qt6-qtwayland
 Recommends:     cups-client
 Recommends:     polkit
+# The package was called printerpenguin before 0.7.0.
+Provides:       printerpenguin = %{version}-%{release}
+Obsoletes:      printerpenguin < 0.7.0
 %global __brp_python_bytecompile %{nil}
 
 %description
@@ -28,9 +31,9 @@ The desktop interface is available in Dutch and English.
 sh packaging/stage.sh "%{buildroot}"
 
 %files
-%{_bindir}/printerpenguin
-%{_datadir}/printerpenguin/
-%{_datadir}/applications/PrinterPenguin.desktop
-%{_datadir}/icons/hicolor/*/apps/com.infodatek.printerpenguin.png
-%{_docdir}/printerpenguin/
-%license %{_datadir}/licenses/printerpenguin/
+%{_bindir}/printpenguin
+%{_datadir}/printpenguin/
+%{_datadir}/applications/PrintPenguin.desktop
+%{_datadir}/icons/hicolor/*/apps/com.infodatek.printpenguin.png
+%{_docdir}/printpenguin/
+%license %{_datadir}/licenses/printpenguin/

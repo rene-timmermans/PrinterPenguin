@@ -3,18 +3,18 @@
 ## Report a vulnerability
 
 Please do not open a public issue. Use **Report a vulnerability** on the
-[Security tab](https://github.com/rene-timmermans/PrinterPenguin/security/advisories/new).
+[Security tab](https://github.com/rene-timmermans/PrintPenguin/security/advisories/new).
 Describe the version, the steps and the reply or file that causes the problem. Leave out addresses,
 names and SNMP communities of your own network.
 
-Only the [latest release](https://github.com/rene-timmermans/PrinterPenguin/releases/latest) receives fixes.
+Only the [latest release](https://github.com/rene-timmermans/PrintPenguin/releases/latest) receives fixes.
 
 ## Check a download
 
 Releases after 0.6.0 carry a signed statement of the workflow and commit that built them:
 
 ```sh
-gh attestation verify FILE --repo rene-timmermans/PrinterPenguin
+gh attestation verify FILE --repo rene-timmermans/PrintPenguin
 ```
 
 `SHA256SUMS` in each release detects damaged downloads: `sha256sum --ignore-missing -c SHA256SUMS`.

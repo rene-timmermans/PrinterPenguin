@@ -2,7 +2,7 @@
 import sys
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, "/usr/share/printerpenguin")
-from printerpenguin.__main__ import main
+sys.path.insert(0, "/usr/share/printpenguin")
+from printpenguin.__main__ import main
 
 raise SystemExit(main())

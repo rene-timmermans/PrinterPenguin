@@ -4,9 +4,9 @@ import struct
 import unittest
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
-from printerpenguin import bonjour, discovery, ipp, mib, multifunction as mfp, printjob, snmp, vendors, wsd
-from printerpenguin.i18n import Language
-from printerpenguin.model import Printer
+from printpenguin import bonjour, discovery, ipp, mib, multifunction as mfp, printjob, snmp, vendors, wsd
+from printpenguin.i18n import Language
+from printpenguin.model import Printer
 
 
 def success(*fields):

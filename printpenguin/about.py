@@ -1,4 +1,4 @@
-"""About PrinterPenguin, using the same layout as the other desktop apps."""
+"""About PrintPenguin, using the same layout as the other desktop apps."""
 from html import escape
 import platform
 
@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QHBoxLayo
 
 from .i18n import Language
 
-WEBSITE = "https://github.com/rene-timmermans/PrinterPenguin"
+WEBSITE = "https://github.com/rene-timmermans/PrintPenguin"
 
 
 class AboutDialog(QDialog):

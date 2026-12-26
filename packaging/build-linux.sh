@@ -3,7 +3,7 @@
 set -eu
 family=$1
 version=$2
-base="printerpenguin-$version"
+base="printpenguin-$version"
 mkdir -p packages
 export DEBIAN_FRONTEND=noninteractive
 case "$family" in
@@ -23,7 +23,7 @@ case "$family" in
 esac
 (
     cd "$base"
-    desktop-file-validate packaging/PrinterPenguin.desktop
+    desktop-file-validate packaging/PrintPenguin.desktop
     python3 -m unittest discover -s tests -v
 )
 case "$family" in
@@ -32,14 +32,14 @@ case "$family" in
         mkdir -p root/DEBIAN
         sed "s/@VERSION@/$version/g" "$base/packaging/control.in" > root/DEBIAN/control
         echo "Installed-Size: $(du -sk root/usr | cut -f1)" >> root/DEBIAN/control
-        dpkg-deb --root-owner-group --build root "packages/printerpenguin_${version}-1_all.deb"
+        dpkg-deb --root-owner-group --build root "packages/printpenguin_${version}-1_all.deb"
         ;;
     fedora)
         top=$(mktemp -d)
         mkdir -p "$top/SOURCES"
         cp "$base.tar.gz" "$top/SOURCES/"
         rpmbuild -bb --define "_topdir $top" --define 'dist %{nil}' \
-            --define "pp_version $version" "$base/packaging/printerpenguin.spec"
+            --define "pp_version $version" "$base/packaging/printpenguin.spec"
         cp "$top/RPMS/noarch/$base-1.noarch.rpm" packages/
         ;;
     arch)

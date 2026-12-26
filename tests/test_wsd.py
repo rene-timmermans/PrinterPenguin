@@ -4,9 +4,9 @@ import re
 import unittest
 from unittest.mock import AsyncMock, patch
 
-from printerpenguin import discovery, ipp, mib, wsd
-from printerpenguin.i18n import Language
-from printerpenguin.model import Printer, Supply, uptime
+from printpenguin import discovery, ipp, mib, wsd
+from printpenguin.i18n import Language
+from printpenguin.model import Printer, Supply, uptime
 
 IP = "127.0.0.1"
 UUID = "urn:uuid:11111111-2222-3333-4444-555555555555"

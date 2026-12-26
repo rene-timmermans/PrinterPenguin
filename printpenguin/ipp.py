@@ -374,7 +374,7 @@ def merge(p, attrs, secure=False):
             continue
         base = re.sub("-(report|warning|error)$", "", reason)
         severity = 0 if reason.endswith("-report") else 1 if reason.endswith(("-warning", "-low")) else 2
-        p.alert(severity, REASONS.get(base, base))
+        p.alert(severity, REASONS.get(base, base), reason)
     for line in attrs.get("printer-alert-description", []):
         if clean(line) and not any(message == clean(line) for _, message in p.alerts):
             p.alert(0, clean(line))

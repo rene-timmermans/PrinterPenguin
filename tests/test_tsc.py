@@ -3,9 +3,9 @@ import asyncio
 import unittest
 from unittest.mock import AsyncMock, patch
 
-from printerpenguin import discovery, ipp, mib, multifunction, tsc, wsd
-from printerpenguin.i18n import Language
-from printerpenguin.model import Printer
+from printpenguin import discovery, ipp, mib, multifunction, tsc, wsd
+from printpenguin.i18n import Language
+from printpenguin.model import Printer
 
 PAGES = {
     "/title.asp": "<TR><TD>Version :</TD><TD>ATP-600Pro</TD></TR><TR><TD>Milage :</TD><TD>0.141602 Km</TD></TR>",

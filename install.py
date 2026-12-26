@@ -1,4 +1,4 @@
-"""Register this copy of PrinterPenguin in the current user's application menu."""
+"""Register this copy of PrintPenguin in the current user's application menu."""
 import argparse
 from importlib.util import find_spec
 import os
@@ -7,7 +7,9 @@ import shutil
 import sys
 
 ROOT = Path(__file__).resolve().parent
-MARKER = "X-PrinterPenguin-Launcher=true"
+MARKER = "X-PrintPenguin-Launcher=true"
+# The app was called PrinterPenguin before 0.7.0.
+OLD_MARKER = "X-PrinterPenguin-Launcher=true"
 
 
 def desktop_path(path):
@@ -22,15 +24,15 @@ def desktop_entry():
     python = str(sys.executable).replace("%", "%%")
     for character in ('\\', '"', '$', '`'):
         python = python.replace(character, "\\" + character)
-    icon = ROOT / "icons/512-apps-com.infodatek.printerpenguin.png"
+    icon = ROOT / "icons/512-apps-com.infodatek.printpenguin.png"
     return f"""[Desktop Entry]
 Type=Application
-Name=PrinterPenguin
+Name=PrintPenguin
 GenericName=Network printers
 GenericName[nl]=Netwerkprinters
 Comment=View network printer status, supplies and alerts
 Comment[nl]=Bekijk de status, verbruiksartikelen en meldingen van netwerkprinters
-Exec="{desktop_path(python)}" -B -m printerpenguin
+Exec="{desktop_path(python)}" -B -m printpenguin
 Path={desktop_path(ROOT)}
 Icon={desktop_path(icon)}
 Terminal=false
@@ -47,9 +49,12 @@ def main():
     parser.add_argument("--remove", action="store_true", help="Verwijder de menustarter.")
     args = parser.parse_args()
     data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
-    target = data / "applications/PrinterPenguin.desktop"
+    target = data / "applications/PrintPenguin.desktop"
     if target.is_symlink() or (target.exists() and MARKER not in target.read_text().splitlines()):
         parser.error(f"Er bestaat al een andere starter op {target}.")
+    old = target.with_name("PrinterPenguin.desktop")
+    if old.is_file() and not old.is_symlink() and OLD_MARKER in old.read_text().splitlines():
+        old.unlink()
     if args.remove:
         target.unlink(missing_ok=True)
         print(f"Menustarter verwijderd uit {target.parent}")

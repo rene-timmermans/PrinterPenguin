@@ -1,4 +1,4 @@
-# PrinterPenguin gebruiken
+# PrintPenguin gebruiken
 
 [Terug naar de hoofdpagina](../README.md) · [English](guide.md)
 
@@ -11,19 +11,22 @@ Namen en locaties van printers blijven ongewijzigd. Teksten van de printer zelf 
 
 ## Printers zoeken en selecteren
 
-Kies je lokale netwerk in de werkbalk. Na de eerste scan kun je met **F5** opnieuw zoeken. Met **Esc** stop je de scan. In KDE vind je PrinterPenguin onder **Kantoor**.
+Kies je lokale netwerk in de werkbalk. Na de eerste scan kun je met **F5** opnieuw zoeken. Met **Esc** stop je de scan. In KDE vind je PrintPenguin onder **Kantoor**.
 
 - **Printers** toont status, fabrikant, model, IP-adres, beschikbare inkt of toner, webtoegang en meldingen. Klik op een kolomkop om te sorteren. Sorteren op toner of inkt gebruikt het laagste bekende percentage per printer.
 - Klik op een rij of gebruik de pijltjestoetsen om de details te bekijken. Dit werkt in alle kolommen en op alle tabbladen. In het detailpaneel zie je de locatie, het serienummer, de tellerstand en het tijdstip van de meting. Je kunt het paneel losmaken of verbergen met F8.
+- De kolommen passen zich aan de breedte van het venster aan. In een smal venster verdwijnen eerst minder belangrijke kolommen, zoals **Web** en **Merk**. Die gegevens staan ook in het detailpaneel. Maak je het venster breder, dan komen de kolommen terug. Een breedte die je zelf instelt, blijft tijdens de sessie staan.
 - Klik op een lege plek in de lijst of in de filterbalk om de selectie op alle drie de tabbladen op te heffen. Ook na een nieuwe scan blijft de selectie leeg tot je weer een rij kiest.
 
 ## Printerdetails en beheerpagina
 
+- Het detailpaneel heeft drie secties: **Printer**, **Gegevens** en **Verbruiksartikelen**. Klik op een titel om die sectie in of uit te klappen. Dat kan ook via het menu **Beeld**. De app onthoudt je keuze.
+- Is het venster te smal voor alle open secties, dan klapt de app er automatisch een of meer in. Zo blijft de tekst van de andere secties volledig leesbaar. Klik op een ingeklapte titel om die sectie voorrang te geven. In een breder venster komen de secties vanzelf terug.
 - Klik op **Eigenschappen…** om de papierladen, firmware, wachtrij en ondersteuning voor kleur en dubbelzijdig afdrukken te bekijken. Deze knop verschijnt als de printer extra gegevens doorgeeft. Een lege wachtrij bevat nul opdrachten. Bij een onbekend aantal blijft de regel weg.
 - Een lade met **68 / 100 vellen** bevat nog 68 van de 100 vellen. **Aanwezig** betekent dat de printer papier detecteert, zonder het aantal te kennen.
 - Kies in de printerdetails onder **Printerpagina openen** voor **HTTPS** of **HTTP**. Je ziet alleen de beschikbare knoppen. Dezelfde opties staan in het rechtermuisknopmenu. Met **Enter** of **Ctrl+O** open je de beheerpagina bij voorkeur via HTTPS.
 
-- Afhankelijk van het apparaat zie je ook de resoluties, afdruksnelheid, papierformaten, afwerking, bestandsformaten, tellers en informatie over de scanner. De CSV bevat deze eigenschappen ook. In het [overzicht per merk](https://github.com/rene-timmermans/PrinterPenguin/blob/main/docs/printers.md) staat hoe de app ze opvraagt.
+- Afhankelijk van het apparaat zie je ook de resoluties, afdruksnelheid, papierformaten, afwerking, bestandsformaten, tellers en informatie over de scanner. De CSV bevat deze eigenschappen ook. In het [overzicht per merk](https://github.com/rene-timmermans/PrintPenguin/blob/main/docs/printers.md) staat hoe de app ze opvraagt.
 
 ## Een testpagina afdrukken
 
@@ -41,7 +44,7 @@ Selecteer een printer en klik op **Printer installeren…** of druk op **Ctrl+I*
 
 - **Zonder driver via IPP** is de aanbevolen keuze bij printers die dat ondersteunen. Andere printers hebben een driver nodig. De app toont de geïnstalleerde drivers die bij het merk en modelnummer passen. Je kunt ook een PPD-bestand van de fabrikant kiezen.
 - **Geen driver** stuurt gegevens onbewerkt door. Dat werkt alleen met programma’s die de printertaal zelf maken, zoals labelsoftware. CUPS wil deze mogelijkheid in een latere versie verwijderen.
-- Het systeem vraagt om een beheerderswachtwoord. PrinterPenguin ziet dat wachtwoord niet. Een bestaande wachtrij wordt nooit overschreven.
+- Het systeem vraagt om een beheerderswachtwoord. PrintPenguin ziet dat wachtwoord niet. Een bestaande wachtrij wordt nooit overschreven.
 - Op Windows kopieert de app het IP-adres en opent het venster van Windows om een printer toe te voegen. Kies daar voor een TCP/IP-adres en plak het adres.
 
 Op Linux zijn CUPS en polkit nodig. Verwijderen kan via de printerinstellingen van je systeem.
@@ -49,11 +52,13 @@ Op Linux zijn CUPS en polkit nodig. Verwijderen kan via de printerinstellingen v
 ## Inkt, toner en onderhoud
 
 - **Verbruiksartikelen** laat per artikel het type, de kleur, het niveau en de omschrijving zien. Bij een opvangbak geeft de balk de vrije ruimte aan. ‘Aanwezig’ betekent dat er voorraad is zonder bekend getal. ‘Onbekend’ betekent dat de printer geen bruikbare waarde opgeeft.
-- **Onderhoudscartridge (MC)** vangt overtollige inkt op, onder meer bij het reinigen van de printkop. Bij printers die dit doorgeven zie je de vrije ruimte apart van de inkttanks. Meldt de printer 10% gebruikt, dan toont PrinterPenguin **90% vrij**. Deze waarde telt niet mee bij het sorteren op inktniveau.
+- **Onderhoudscartridge (MC)** vangt overtollige inkt op, onder meer bij het reinigen van de printkop. Bij printers die dit doorgeven zie je de vrije ruimte apart van de inkttanks. Meldt de printer 10% gebruikt, dan toont PrintPenguin **90% vrij**. Deze waarde telt niet mee bij het sorteren op inktniveau.
 
 ## Meldingen en automatisch scannen
 
 - **Meldingen** bundelt apparatuurstatus, papier- en tonerwaarschuwingen en de meldingen van de printer zelf.
+- Dubbelklik op een melding of kies **Details tonen** in het rechtermuisknopmenu voor uitleg. Je leest wat de melding betekent, wat je kunt doen en welk bericht de printer letterlijk stuurde. In het detailpaneel open je dezelfde uitleg met **Uitleg…**.
+- Sommige printers sturen ook een bericht als er niets aan de hand is, zoals ‘Non-alert’. Zo’n bericht telt niet als melding.
 - **Automatisch scannen** start na afloop van elke scan een wachttijd van standaard twee minuten. Een eerder gevonden printer die niet meer reageert, blijft tijdens de sessie zichtbaar met de laatste meettijd. Het webadres wordt dan uitgeschakeld. Een afgebroken scan verandert de overige printers niet in onbereikbare printers.
 
 ## Filteren en exporteren
@@ -61,7 +66,7 @@ Op Linux zijn CUPS en polkit nodig. Verwijderen kan via de printerinstellingen v
 Typ een naam, merk, locatie of IP-adres in de filterbalk. Combineer dit met het statusfilter **Met melding**, **Met storing** of **Geen reactie**. Wis de tekst en kies **Alle printers** om alles weer te zien.
 
 - **Exporteren** schrijft het gefilterde overzicht naar een CSV-bestand in de gekozen taal, inclusief serienummers en IP-adressen. De printerlijst en de netwerkinstellingen blijven alleen tijdens de sessie in het geheugen.
-- **Help → Over PrinterPenguin** toont de versie, de makers en de licentie. Het venster volgt je [lichte](over-printerpenguin.png) of [donkere](over-printerpenguin-donker.png) kleurenschema.
+- **Help → Over PrintPenguin** toont de versie, de makers en de licentie. Het venster volgt je [lichte](over-printpenguin.png) of [donkere](over-printpenguin-donker.png) kleurenschema.
 
 ## Sneltoetsen
 
@@ -108,8 +113,8 @@ Een printer zonder bruikbare Bonjour-, WSD-, SNMP- of IPP-respons kan ontbreken.
 De demomodus gebruikt fictieve gegevens en opent geen netwerkverbindingen. De tests gebruiken gesimuleerde printerantwoorden en browseracties.
 
 ```sh
-sh printerpenguin.sh --demo
+sh printpenguin.sh --demo
 QT_QPA_PLATFORM=offscreen python3 -B -m unittest discover -s tests -v
 ```
 
-Een losse scan met JSON-uitvoer kan vanuit de projectmap met `python3 -B -m printerpenguin.report`. Met `--help` zie je de opties voor het netwerk, het bereik en de SNMP-versie.
+Een losse scan met JSON-uitvoer kan vanuit de projectmap met `python3 -B -m printpenguin.report`. Met `--help` zie je de opties voor het netwerk, het bereik en de SNMP-versie.
