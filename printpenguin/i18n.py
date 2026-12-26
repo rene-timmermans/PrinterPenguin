@@ -1,4 +1,9 @@
 """Translate at display time so scans, protocol values and device identities stay intact."""
+import json
+from pathlib import Path
+
+# Newer texts have an English source and a Dutch translation in a data file.
+NL = json.loads(Path(__file__).with_name("nl.json").read_text(encoding="utf-8"))
 
 
 EN = {
@@ -82,7 +87,7 @@ EN = {
     "Geen treffers": "No matches",
     "Treffer {} van {}": "Match {} of {}",
     "Aantal treffers: {}": "Matches: {}",
-    "Over PrinterPenguin": "About PrinterPenguin",
+    "Over PrintPenguin": "About PrintPenguin",
     "Openen via {}": "Open via {}",
     "IP-adres kopiëren": "Copy IP address",
     "Details tonen": "Show details",
@@ -179,7 +184,7 @@ EN = {
     "Overzicht opgeslagen in {}": "Printer list saved to {}",
     "Exporteren mislukt": "Export failed",
     # Settings
-    "PrinterPenguin instellen": "PrinterPenguin settings",
+    "PrintPenguin instellen": "PrintPenguin settings",
     "Taal / Language": "Language / Taal",
     "Actief lokaal netwerk": "Active local network",
     "IPv4-adressen of subnetten": "IPv4 addresses or subnets",
@@ -277,6 +282,8 @@ class Language:
     def __call__(self, text, *args):
         if self.code == "en":
             text = EN.get(text, text)
+        else:
+            text = NL.get(text, text)
         return text.format(*args) if args else text
 
     def counter(self, counter):

@@ -1,4 +1,4 @@
-# Wat kan PrinterPenguin uitlezen?
+# Wat kan PrintPenguin uitlezen?
 
 [Handleiding](handleiding.md) · [English guide](guide.md) · [Terug naar de hoofdpagina](../README.md)
 
@@ -25,7 +25,7 @@ Bij printers van TSC leest de app ook vier vaste pagina’s van de ingebouwde we
 
 ## Aanvullende merkgegevens
 
-Na herkenning via SNMP gebruikt de app het ondernemingsnummer uit sysObjectID of de fabrikant in de apparaatbeschrijving om gerichte, alleen-lezen vragen te kiezen. De [merkprofielen](../printerpenguin/vendors.py) bevatten de numerieke OID’s. De links in de tabel verwijzen naar de gebruikte MIB-beschrijvingen of praktijkvoorbeelden. De resultaten kunnen verschillen tussen productlijnen en firmwareversies.
+Na herkenning via SNMP gebruikt de app het ondernemingsnummer uit sysObjectID of de fabrikant in de apparaatbeschrijving om gerichte, alleen-lezen vragen te kiezen. De [merkprofielen](../printpenguin/vendors.py) bevatten de numerieke OID’s. De links in de tabel verwijzen naar de gebruikte MIB-beschrijvingen of praktijkvoorbeelden. De resultaten kunnen verschillen tussen productlijnen en firmwareversies.
 
 | Merk | Mogelijke aanvullingen op de standaardgegevens |
 | --- | --- |
@@ -42,7 +42,7 @@ Na herkenning via SNMP gebruikt de app het ondernemingsnummer uit sysObjectID of
 | [Zebra](https://mibs.librenms.org/mib/zebra/ZEBRA-MIB/) | Model en firmware. |
 | Andere merken, waaronder OKI, Sharp, Toshiba, Pantum en Dymo | De algemene protocollen hierboven. De beschikbare velden hangen af van de printer en van wat een eventuele printserver doorgeeft. |
 
-Bij een teller kan een afdruk één bedrukte zijde zijn. Een vel kan twee afdrukken bevatten. Fabrikanten kunnen de tellers voor afdrukken, kopiëren en scannen ieder anders indelen. PrinterPenguin telt deze waarden niet bij elkaar op.
+Bij een teller kan een afdruk één bedrukte zijde zijn. Een vel kan twee afdrukken bevatten. Fabrikanten kunnen de tellers voor afdrukken, kopiëren en scannen ieder anders indelen. PrintPenguin telt deze waarden niet bij elkaar op.
 
 WS-Print meldt niveaus als percentage. Van een afvalbak zegt de specificatie niet of dat de gebruikte of de vrije ruimte is. De app toont dan **Onbekend**.
 

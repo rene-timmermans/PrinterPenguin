@@ -11,11 +11,11 @@ from unittest.mock import MagicMock, patch
 from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication, QStyleFactory, QWidget
 
-from printerpenguin import installer, queues
-from printerpenguin.__main__ import application
-from printerpenguin.i18n import Language
-from printerpenguin.model import Printer
-from printerpenguin.window import Window
+from printpenguin import installer, queues
+from printpenguin.__main__ import application
+from printpenguin.i18n import Language
+from printpenguin.model import Printer
+from printpenguin.window import Window
 
 DRIVERS = """drv:///sample.drv/generic.ppd Generic PostScript Printer
 kyocera/M5526cdn.ppd Kyocera ECOSYS M5526cdn KPDL
@@ -123,7 +123,7 @@ class WindowsTests(unittest.TestCase):
         self.addCleanup(window.close)
         window.demo = False
         with patch.object(Window, "current", ipp_printer()), patch.object(sys, "platform", "win32"), \
-                patch("printerpenguin.window.QProcess.startDetached", return_value=(True, 1)) as start:
+                patch("printpenguin.window.QProcess.startDetached", return_value=(True, 1)) as start:
             window.install_printer()
         start.assert_called_once_with("rundll32.exe", ["printui.dll,PrintUIEntry", "/il"])
         self.assertEqual(QApplication.clipboard().text(), "192.0.2.8")

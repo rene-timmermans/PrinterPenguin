@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class InstallTests(unittest.TestCase):
     def setUp(self):
         self.data = Path(self.enterContext(tempfile.TemporaryDirectory())) / "user data"
-        self.launcher = self.data / "applications/PrinterPenguin.desktop"
+        self.launcher = self.data / "applications/PrintPenguin.desktop"
 
     def run_installer(self, *args):
         return subprocess.run(
@@ -41,9 +41,14 @@ class InstallTests(unittest.TestCase):
         help_text = subprocess.check_output(
             [*args, "--help"], cwd=entry["Path"], timeout=15, text=True)
         self.assertIn("--demo", help_text)
+        old = self.launcher.with_name("PrinterPenguin.desktop")
+        old.write_text("[Desktop Entry]\nX-PrinterPenguin-Launcher=true\n")
         self.assertEqual(self.run_installer().returncode, 0)
+        self.assertFalse(old.exists())  # Replaced by the launcher with the new name.
+        old.write_text("[Desktop Entry]\nName=Other\n")
         self.assertEqual(self.run_installer("--remove").returncode, 0)
         self.assertFalse(self.launcher.exists())
+        self.assertTrue(old.exists())
 
     def test_does_not_replace_an_unrelated_launcher(self):
         self.launcher.parent.mkdir(parents=True)

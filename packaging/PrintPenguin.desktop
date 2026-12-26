@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=PrinterPenguin
+Name=PrintPenguin
 GenericName=Network printers
 GenericName[nl]=Netwerkprinters
 Comment=View network printer status, supplies and alerts
 Comment[nl]=Bekijk de status, verbruiksartikelen en meldingen van netwerkprinters
-Exec=printerpenguin
-Icon=com.infodatek.printerpenguin
+Exec=printpenguin
+Icon=com.infodatek.printpenguin
 Terminal=false
 Categories=Qt;KDE;Office;
 Keywords=printer;ink;toner;snmp;ipp;

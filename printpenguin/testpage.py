@@ -16,7 +16,7 @@ from .widgets import icon, plain
 
 
 def job_title(t):
-    return "PrinterPenguin — " + t("Testpagina")
+    return "PrintPenguin — " + t("Testpagina")
 
 
 def draw_page(device, p, t, route, driver, protocol, printer=None, jpeg=False):
@@ -70,7 +70,7 @@ def draw_page(device, p, t, route, driver, protocol, printer=None, jpeg=False):
 
         logo = QApplication.windowIcon().pixmap(512, 512)
         painter.drawPixmap(48, 47, 105, 105, logo)
-        text(176, 47, 580, "PrinterPenguin", 36, dark, True)
+        text(176, 47, 580, "PrintPenguin", 36, dark, True)
         text(178, 103, 570, t("Testpagina") + "   /   " + __version__, 22, accent, True)
         painter.fillRect(48, 180, 704, 3, QColor(accent))
         text(48, 200, 700, t("Afdrukopdracht"), 23, dark, True)
@@ -114,7 +114,7 @@ def pdf(p, t, route="PDF", driver="—", protocol="—"):
     buffer.open(QIODevice.OpenModeFlag.WriteOnly)
     writer = QPdfWriter(buffer)
     writer.setTitle(job_title(t))
-    writer.setCreator("PrinterPenguin " + __version__)
+    writer.setCreator("PrintPenguin " + __version__)
     writer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
     writer.setPageMargins(writer.pageLayout().minimumMargins())
     ok = draw_page(writer, p, t, route, driver, protocol)
@@ -219,7 +219,7 @@ class PrintPage(QDialog):
         self.resize(690, min(860, self.screen().availableGeometry().height()-85))
 
     def save(self):
-        path, _ = QFileDialog.getSaveFileName(self, self.t("PDF opslaan…"), "PrinterPenguin.pdf", "PDF (*.pdf)")
+        path, _ = QFileDialog.getSaveFileName(self, self.t("PDF opslaan…"), "PrintPenguin.pdf", "PDF (*.pdf)")
         if not path:
             return
         dest = QSaveFile(path)

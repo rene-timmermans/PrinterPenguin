@@ -1,22 +1,22 @@
-# Running PrinterPenguin from source
+# Running PrintPenguin from source
 
 [Back to the project page](../README.en.md)
 
-You can also run PrinterPenguin from source on Linux.
+You can also run PrintPenguin from source on Linux.
 You need Python 3.11 or later, PySide6 and the `ip` command from iproute2.
 
-1. [Download the ZIP file](https://github.com/rene-timmermans/PrinterPenguin/archive/refs/heads/main.zip)
+1. [Download the ZIP file](https://github.com/rene-timmermans/PrintPenguin/archive/refs/heads/main.zip)
    and extract it to a folder you want to keep.
 2. Open a terminal in the extracted folder containing `install.py`.
-3. Run `python3 install.py`, then open **PrinterPenguin** from the applications menu.
+3. Run `python3 install.py`, then open **PrintPenguin** from the applications menu.
 
 The launcher points to the extracted folder and uses the Python environment that created it.
 Creating the launcher requires no administrator privileges.
 
 | Task | Command in the application folder |
 | --- | --- |
-| Try fictional printers without network traffic | `sh printerpenguin.sh --demo` |
-| Run without creating a menu entry | `sh printerpenguin.sh` |
+| Try fictional printers without network traffic | `sh printpenguin.sh --demo` |
+| Run without creating a menu entry | `sh printpenguin.sh` |
 | Remove the menu entry | `python3 install.py --remove` |
 
 **Missing PySide6?** If you have Python’s `venv` and `pip` modules, you can install PySide6 in the application folder.

@@ -7,6 +7,6 @@ __pycache__/
 *.csv
 
 # Local launcher with machine-specific paths. install.py builds the menu entry.
-/PrinterPenguin.desktop
+/PrintPenguin.desktop
 /dist/
 /build/

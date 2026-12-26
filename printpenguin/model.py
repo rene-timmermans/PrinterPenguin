@@ -117,6 +117,12 @@ class Tray:
         return " · ".join(filter(None, (self.media, value)))
 
 
+# Texts that devices put in their alert list when there is nothing to report.
+# The Canon G600, for example, sends "Non-alert" while it is ready.
+NO_ALERT = {"non alert", "no alert", "no alerts", "no active alerts", "none", "ok", "normal", "no error", "no errors",
+            "no warning", "no warnings", "ready", "idle", "online"}
+
+
 @dataclass
 class Printer:
     ip: str
@@ -129,6 +135,7 @@ class Printer:
     counter: str = ""
     supplies: list[Supply] = field(default_factory=list)
     alerts: list[tuple[int, str]] = field(default_factory=list)
+    alert_origin: dict[str, str] = field(default_factory=dict)
     sources: list[str] = field(default_factory=list)
     web: tuple[str, ...] = ()
     seen: datetime = field(default_factory=datetime.now)
@@ -198,8 +205,15 @@ class Printer:
         self.name = self.name or " ".join(filter(None, (self.brand, self.model))) or self.ip
         self.seen = datetime.now()
 
-    def alert(self, severity, msg):
+    def alert(self, severity, msg, origin=""):
+        """Add an alert. `origin` is the literal text or code from the device."""
         msg = clean(msg)
+        if re.sub("[^a-z]+", " ", msg.lower()).strip() in NO_ALERT:
+            if severity <= self.severity:
+                return
+            origin, msg = origin or msg, "Printer meldt een waarschuwing"
+        if msg and origin:
+            self.alert_origin.setdefault(msg, clean(origin))
         if msg and (severity, msg) not in self.alerts:
             self.alerts.append((severity, msg))
             self.alerts.sort(key=lambda a: -a[0])
