@@ -46,11 +46,16 @@ class DetailsTests(unittest.TestCase):
     def setUp(self):
         self.temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.preferences = QSettings(str(self.temp / "prefs.ini"), QSettings.Format.IniFormat)
+        style, font = self.app.style().objectName(), self.app.font()
+        self.addCleanup(self.app.setFont, font)
+        self.addCleanup(self.app.setStyle, style)
         self.w = self.open([*examples(), photo_printer(), long_names()])
 
     def open(self, printers):
         w = Window(printers, self.preferences)
         self.addCleanup(w.close)
+        # The size of the test must not depend on the size of the screen.
+        w.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
         w.show()
         self.app.processEvents()
         return w
@@ -81,13 +86,27 @@ class DetailsTests(unittest.TestCase):
                     self.assertGreaterEqual(label.width(), label.sizeHint().width(), (context, label.text()))
 
     def test_nothing_is_clipped_at_any_width(self):
-        for language in ("nl", "en"):
+        self.check_widths("nl")
+
+    def test_nothing_is_clipped_in_english(self):
+        self.check_widths("en")
+
+    def test_nothing_is_clipped_with_another_style_and_font(self):
+        self.app.setStyle("Fusion")
+        for size in (8, 13):
+            font = self.app.font()
+            font.setPointSize(size)
+            self.app.setFont(font)
+            self.check_widths("nl")
+
+    def check_widths(self, *languages):
+        for language in languages:
             self.w.lang = i18n.Language(language)
             self.w.retranslate()
             self.w.render()
             for ip in ("192.0.2.10", "192.0.2.12", "192.0.2.16", "192.0.2.40", "192.0.2.41"):
                 self.select(ip)
-                for width in range(1700, 719, -70):
+                for width in range(1700, 719, -45):
                     self.resize(width)
                     self.assertEqual(self.w.width(), width)
                     self.assert_complete((language, ip, width))
@@ -181,7 +200,8 @@ class DetailsTests(unittest.TestCase):
             def choose():
                 popup = self.app.activePopupWidget()
                 action = next(a for a in popup.actions() if a.text() == "Details tonen")
-                QTest.mouseClick(popup, Qt.MouseButton.LeftButton, pos=popup.actionGeometry(action).center())
+                popup.setActiveAction(action)
+                QTest.keyClick(popup, Qt.Key.Key_Return)
             QTimer.singleShot(0, choose)
             self.w.context(view, point)
 

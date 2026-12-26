@@ -17,10 +17,15 @@ MARGIN, SPACING = 16, 18
 class Section(QWidget):
     """One part of the panel. Long values only wrap when it is the last section left."""
 
-    def __init__(self, layout):
+    def __init__(self, grid):
         super().__init__()
-        self.setLayout(layout)
+        self.grid = grid
+        layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        # Centred with stretches: an aligned layout ignores the extra height of wrapped text.
+        layout.addStretch()
+        layout.addLayout(grid)
+        layout.addStretch()
         self.long_labels = []
         self.wrap_column = None
 
@@ -33,7 +38,7 @@ class Section(QWidget):
         for label in self.long_labels:
             label.setWordWrap(wrapped)
         if self.wrap_column is not None:
-            self.layout().setColumnStretch(self.wrap_column, int(wrapped))
+            self.grid.setColumnStretch(self.wrap_column, int(wrapped))
 
 
 class Facts(Section):
@@ -41,7 +46,7 @@ class Facts(Section):
 
     def __init__(self, facts, t, button):
         grid = QGridLayout()
-        grid.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
+        grid.setColumnStretch(4, 1)
         grid.setHorizontalSpacing(12)
         grid.setVerticalSpacing(4)
         super().__init__(grid)
@@ -50,13 +55,19 @@ class Facts(Section):
         self.columns = 0
         self.arrange(2)
 
+    def set_wrapped(self, wrapped):
+        super().set_wrapped(wrapped)
+        # Wrapped values use the full width. Otherwise the space stays on the right.
+        self.grid.setColumnStretch(1, int(wrapped))
+        self.grid.setColumnStretch(4, int(not wrapped))
+
     def arrange(self, columns):
         if len(self.rows) <= 6:
             columns = 1
         if columns == self.columns:
             return
         self.columns = columns
-        grid = self.layout()
+        grid = self.grid
         while grid.count():
             grid.takeAt(0)
         count = -(-len(self.rows) // columns)
@@ -73,7 +84,6 @@ def printer_section(p, t, visit):
     section = Section(grid)
     grid.setVerticalSpacing(5)
     grid.setHorizontalSpacing(12)
-    grid.setAlignment(Qt.AlignmentFlag.AlignVCenter)
     logo = QLabel()
     logo.setPixmap(icon("printer").pixmap(56, 56))
     grid.addWidget(logo, 0, 0, 3, 1)
@@ -122,7 +132,6 @@ def supplies_section(p, t, show_alert):
     section.wrap_column = 0
     grid.setHorizontalSpacing(10)
     grid.setVerticalSpacing(6)
-    grid.setAlignment(Qt.AlignmentFlag.AlignVCenter)
     inks = p.inks
     supplies = inks or p.supplies
     waste = [s for s in p.supplies if s.waste] if inks else []
@@ -158,6 +167,7 @@ def supplies_section(p, t, show_alert):
         symbol.setPixmap(icon(LEVEL_ICONS[severity]).pixmap(16, 16))
         line.addWidget(symbol)
         label = plain(t.alert(message))
+        label.setMinimumWidth(min(label.sizeHint().width(), 220))
         label.setWordWrap(True)
         line.addWidget(label, 1)
         button = QPushButton(t("Explain…"))
@@ -373,24 +383,24 @@ class AlertDialog(QDialog):
         layout.setSpacing(12)
         text = t.alert(message)
         layout.addLayout(dialog_header(LEVEL_ICONS[severity], text))
-        form = QFormLayout()
-        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-        form.setHorizontalSpacing(15)
-        form.setVerticalSpacing(9)
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(15)
+        grid.setVerticalSpacing(9)
+        grid.setColumnStretch(1, 1)
         meaning, advice = explain(t, message)
         rows = [("Meaning", meaning), ("What you can do", advice), ("Printer", f"{p.name}  ·  {p.ip}"),
                 ("Ernst", t(LEVEL_NAMES[severity])), ("Laatst gezien", p.seen.strftime("%H:%M:%S"))]
         original = p.alert_origin.get(message, "")
         if original and original != text:
             rows.append(("Sent by the printer", original))
-        for key, value in rows:
+        for i, (key, value) in enumerate(rows):
+            top = Qt.AlignmentFlag.AlignTop
+            grid.addWidget(plain(t(key)), i, 0, Qt.AlignmentFlag.AlignRight | top)
             label = plain(value)
             label.setWordWrap(True)
-            label.setAlignment(Qt.AlignmentFlag.AlignTop)
-            label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-            form.addRow(t(key), label)
-        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
-        layout.addLayout(form)
+            label.setAlignment(top)
+            grid.addWidget(label, i, 1)
+        layout.addLayout(grid)
         layout.addStretch()
         buttons = close_box(self, t)
         if open_page:
